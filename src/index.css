@@ -1,0 +1,48 @@
+@import "tailwindcss";
+@import url('https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap');
+
+/* Design tokens carried over from Manifest (Cup 1) — finance-grade restraint. */
+@theme {
+  --color-ink: #1A1623;
+  --color-ink-2: #595569;
+  --color-ink-3: #8B8798;
+  --color-line: #E6E4EC;
+  --color-line-2: #D7D4E0;
+  --color-surface: #FFFFFF;
+  --color-surface-2: #F7F6FA;
+  --color-surface-3: #F0EEF6;
+  --color-accent: #5538D9;
+  --color-accent-ink: #3A2596;
+  --color-accent-wash: #EEEBFB;
+  --color-accent-line: #D9D2F6;
+  --color-green: #1E7A4D;
+  --color-green-wash: #E4F3EA;
+  --color-green-line: #BFE3CD;
+  --color-amber: #8A5A00;
+  --color-amber-wash: #FBF0D6;
+  --color-amber-line: #ECD49A;
+  --color-red: #B42318;
+  --color-red-wash: #FBE9E7;
+  --color-red-line: #F2C5BF;
+  --color-blue: #1F5FAD;
+  --color-blue-wash: #E7F0FB;
+  --color-blue-line: #C3D8F2;
+  --radius-chip: 3px;
+  --radius-ctl: 6px;
+  --radius-card: 10px;
+  --shadow-sh1: 0 1px 1px rgba(20, 16, 30, 0.04), 0 1px 2px rgba(20, 16, 30, 0.06);
+  --font-ui: "Hanken Grotesk", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+
+html, body { background: var(--color-surface-2); color: var(--color-ink); font-family: var(--font-ui); font-size: 14px; }
+.num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.tbl { width: 100%; border-collapse: collapse; }
+.tbl th { text-align: left; white-space: nowrap; font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--color-ink-3); padding: 8px 10px; border-bottom: 1px solid var(--color-line); background: var(--color-surface-2); position: sticky; top: 0; z-index: 1; }
+.tbl td { padding: 7px 9px; border-bottom: 1px solid var(--color-line); vertical-align: top; }
+.tbl tr.click:hover td { background: var(--color-surface-3); cursor: pointer; }
+.tbl td.r, .tbl th.r { text-align: right; }
+@media print {
+  aside, .no-print { display: none !important; }
+  main { margin: 0 !important; }
+}

@@ -1,0 +1,4 @@
+approval_id,netsuite_customer_id,customer_name,component,service_month,amount_usd,status,approval_reference,decided_by,note
+APR-2026-10-001,148565,"Zephyr Grove, Inc.",usage,2026-10,100.00,approved,MSG-2026-109,Priya Shah (Controller),"Reduce October usage consideration by USD 100 after service interruption. One credit against the October-service usage invoice; October accrual must already be net. Do not apply a second concession."
+REQ-2026-10-002,839653,"Willow Passage, Inc.",usage,2026-10,250.00,requested,MSG-2026-132,,"Customer request relayed by Sales. No Controller approval; Billing not authorized to issue a credit. Does not establish ownership of any unverified workspace."
+CAN-2026-10-003,186097,"Alder Fieldworks, Inc.",usage,2026-10,50.00,cancelled,MSG-2026-116,Alex Chen (Billing),"Credit note cn_82a7ddd6e88e69 created in error and voided before NetSuite import. No credit or reversal posted."
