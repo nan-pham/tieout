@@ -1,35 +1,36 @@
 import { Fragment, useRef, useState } from 'react';
-import { AlertTriangle, Check, ChevronRight, RotateCcw, Upload } from 'lucide-react';
+import { Activity, AlertTriangle, BookOpen, Building2, Check, ChevronRight, ClipboardCheck, FileSignature, ReceiptText, RotateCcw, Upload, type LucideIcon } from 'lucide-react';
 import type { Ctx } from '../../App';
 import { Btn, Card, cx } from '../kit';
-import { fmtInt } from '../../engine/util';
+import { fmtDateTime, fmtInt } from '../../engine/util';
 
 type FileRow = { name: string; label: string; kind: 'csv' | 'pdfs' | 'pdf' | 'json' };
-const SYSTEMS: { system: string; mark: string; files: FileRow[] }[] = [
-  { system: 'NetSuite', mark: 'NS', files: [
+// icons describe the data each source holds (ledger, billing, customers, metering, contracts, reviewer inputs)
+const SYSTEMS: { system: string; icon: LucideIcon; files: FileRow[] }[] = [
+  { system: 'NetSuite', icon: BookOpen, files: [
     { name: 'netsuite_gl_detail.csv', label: 'GL detail', kind: 'csv' },
     { name: 'netsuite_opening_balances.csv', label: 'Opening balances', kind: 'csv' },
     { name: 'netsuite_revenue_plan_detail.csv', label: 'Revenue plans', kind: 'csv' },
   ] },
-  { system: 'Stripe', mark: 'St', files: [
+  { system: 'Stripe', icon: ReceiptText, files: [
     { name: 'stripe_invoices.csv', label: 'Invoices', kind: 'csv' },
     { name: 'stripe_invoice_lines.csv', label: 'Invoice lines', kind: 'csv' },
     { name: 'stripe_credit_notes.csv', label: 'Credit notes', kind: 'csv' },
     { name: 'stripe_credit_note_lines.csv', label: 'Credit note lines', kind: 'csv' },
   ] },
-  { system: 'Salesforce', mark: 'SF', files: [
+  { system: 'Salesforce', icon: Building2, files: [
     { name: 'salesforce_accounts.csv', label: 'Accounts', kind: 'csv' },
   ] },
-  { system: 'Product Usage', mark: 'PU', files: [
+  { system: 'Product Usage', icon: Activity, files: [
     { name: 'product_usage.csv', label: 'Usage records', kind: 'csv' },
     { name: 'usage_batch_controls.csv', label: 'Daily batch totals', kind: 'csv' },
     { name: 'product_account_mapping.csv', label: 'Workspace → customer mapping', kind: 'csv' },
   ] },
-  { system: 'Contracts', mark: 'CT', files: [
+  { system: 'Contracts', icon: FileSignature, files: [
     { name: 'contracts/', label: 'Signed order forms & amendments', kind: 'pdfs' },
     { name: 'contract_register.csv', label: 'Contract register', kind: 'csv' },
   ] },
-  { system: 'Review Inputs', mark: 'RI', files: [
+  { system: 'Review Inputs', icon: ClipboardCheck, files: [
     { name: 'billing_followups.pdf', label: 'Billing follow-up messages', kind: 'pdf' },
     { name: 'review_inputs/approvals.csv', label: 'Controller approvals', kind: 'csv' },
     { name: 'review_inputs/review_config.json', label: 'Period, cutoff & expected counts', kind: 'json' },
@@ -56,7 +57,7 @@ export default function DataSources({ ctx }: { ctx: Ctx }) {
       return { rows: `${n} PDFs`, st: err ? { ok: false, text: err.message } : { ok: true, text: `${L.orders.length} order forms + ${L.amendments.length} amendments read` } };
     }
     if (f.kind === 'pdf') return { rows: `${L.messages.length} messages`, st: L.messages.length ? { ok: true, text: 'Messages read' } : { ok: false, text: 'No messages found' } };
-    if (f.kind === 'json') return { rows: r.month.longLabel, st: { ok: true, text: `Cutoff ${new Date(r.config.closeCutoff).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}` } };
+    if (f.kind === 'json') return { rows: r.month.longLabel, st: { ok: true, text: `Cutoff ${fmtDateTime(r.config.closeCutoff).replace(/, \d{4},/, ',')} MT` } };
     if (base === 'approvals.csv') return { rows: `${fmtInt(L.approvals.length)} rows`, st: L.hasApprovalsFile ? { ok: true, text: 'Loaded' } : { ok: false, text: 'Not supplied — credits treated as unapproved' } };
     const n = L.physicalRows[base];
     if (err || n == null) return { rows: n == null ? '—' : `${fmtInt(n)} rows`, st: { ok: false, text: err?.message ?? 'Missing' } };
@@ -93,7 +94,7 @@ export default function DataSources({ ctx }: { ctx: Ctx }) {
             <Fragment key={s.system}>
               <button onClick={() => setOpen(isOpen ? null : s.system)} className="w-full grid grid-cols-[18px_32px_minmax(0,1fr)_auto] gap-3 items-center px-5 py-3 border-t border-line hover:bg-surface-2 text-left">
                 <ChevronRight size={15} className={cx('text-ink-3 transition-transform', isOpen && 'rotate-90')} />
-                <span className="w-8 h-8 rounded-ctl bg-surface-3 text-ink-2 grid place-items-center text-[12px] font-semibold">{s.mark}</span>
+                <span className="w-8 h-8 rounded-ctl bg-surface-3 text-ink-2 grid place-items-center" aria-hidden><s.icon size={16} strokeWidth={1.75} /></span>
                 <span className="min-w-0">
                   <span className="font-medium text-[14px]">{s.system}</span>
                   <span className="text-[13px] text-ink-3"> · {s.files.length} {s.files.length === 1 ? 'file' : 'files'}</span>

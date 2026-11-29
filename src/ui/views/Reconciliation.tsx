@@ -103,7 +103,7 @@ export default function Reconciliation({ ctx, selected }: { ctx: Ctx; selected?:
           })}
           {!q && (
             <button onClick={() => setShowClean(!showClean)} className="w-full text-left px-5 py-3 text-[13px] text-ink-2 flex items-center gap-2 hover:bg-surface-2">
-              <CheckCircle2 size={15} className="text-green" /> {showClean ? `Hide the ${clean.length} customers that tie out` : `${clean.length} customers tie out on platform, usage and revenue — show`}
+              <CheckCircle2 size={15} className="text-green" /> {showClean ? `Hide these ${clean.length} customers` : `${clean.filter((c) => c.usage.determinable).length} customers tie out on platform, usage and revenue${clean.some((c) => !c.usage.determinable) ? ` · ${clean.filter((c) => !c.usage.determinable).length} with usage not determinable` : ''} — show`}
             </button>
           )}
         </section>

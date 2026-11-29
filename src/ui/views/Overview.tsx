@@ -23,17 +23,25 @@ export default function Overview({ ctx }: { ctx: Ctx }) {
   const needApproval = r.findings.filter((f) => f.billingDocIds.length > 0 || f.jeIds.length > 0);
   const approvedN = needApproval.filter((f) => ctx.decisions[f.id]?.status === 'approved').length;
   const exported = !!ctx.decisions['export:workpaper'];
-  const allApproved = approvedN === needApproval.length;
-  const firstPending = [...needApproval].filter((f) => ctx.decisions[f.id]?.status !== 'approved').sort((a, b) => Math.abs(b.billingImpactCents) + Math.abs(b.revenueImpactCents) - Math.abs(a.billingImpactCents) - Math.abs(a.revenueImpactCents))[0];
+  const isDecided = (f: Finding) => ctx.decisions[f.id]?.status === 'approved' || ctx.decisions[f.id]?.status === 'rejected';
+  const rejectedN = needApproval.filter((f) => ctx.decisions[f.id]?.status === 'rejected').length;
+  const decidedN = approvedN + rejectedN;
+  const allApproved = decidedN === needApproval.length; // every correction decided: approved or rejected
+  const firstPending = [...needApproval].filter((f) => !isDecided(f)).sort((a, b) => Math.abs(b.billingImpactCents) + Math.abs(b.revenueImpactCents) - Math.abs(a.billingImpactCents) - Math.abs(a.revenueImpactCents))[0];
   const steps = [
     { label: 'Review', state: 'done' },
     { label: 'Approve', state: allApproved ? 'done' : 'current' },
     { label: 'Export', state: exported && allApproved ? 'done' : allApproved ? 'current' : 'todo' },
   ] as const;
-  const progress = (1 + approvedN / Math.max(1, needApproval.length) + (exported && allApproved ? 1 : 0)) / 3;
+  const progress = (1 + decidedN / Math.max(1, needApproval.length) + (exported && allApproved ? 1 : 0)) / 3;
   const owners = [...new Set(investigate.flatMap((f) => f.actions.map((a) => a.team)).filter((x) => x !== 'Billing'))];
   const { setDecision } = ctx;
   const revTotal = t.usageRevenueAdjCents + t.platformRevenueAdjCents;
+  // proposed revenue stays the headline; once the Controller decides, show what is approved and what was rejected (not posted)
+  const revFindings = r.findings.filter((f) => f.revenueImpactCents !== 0 && !f.conditional);
+  const revApproved = revFindings.filter((f) => ctx.decisions[f.id]?.status === 'approved').reduce((s, f) => s + f.revenueImpactCents, 0);
+  const revRejected = revFindings.filter((f) => ctx.decisions[f.id]?.status === 'rejected').reduce((s, f) => s + f.revenueImpactCents, 0);
+  const revDecided = revFindings.some((f) => isDecided(f));
   const revParts = [{ label: 'Usage', cents: t.usageRevenueAdjCents, bar: 'bg-accent' }, { label: 'Platform', cents: t.platformRevenueAdjCents, bar: 'bg-accent/40' }];
   const hr = new Date().getHours();
   const greeting = hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening';
@@ -68,11 +76,10 @@ export default function Overview({ ctx }: { ctx: Ctx }) {
             <a href="#/controls" className="hover:text-accent">{ctlPass} of {r.controls.length} controls pass</a>
           </p>
         </div>
-        <div className="flex items-center gap-2 shrink-0 mt-1">
+        {!allApproved && <div className="flex items-center gap-2 shrink-0 mt-1">
           <Btn onClick={() => { window.location.hash = '/report'; }}><FileText size={15} /> Findings Report</Btn>
-          {allApproved && <Btn onClick={() => { exportWorkpaper(ctx); setDecision('export:workpaper', { status: 'confirmed', by: reviewerName(), at: new Date().toISOString() }); }}><Download size={15} /> Export Workpaper</Btn>}
-          {!allApproved && firstPending && <Btn kind="primary" onClick={() => { window.location.hash = `/findings/${firstPending.id}`; }}>Review {needApproval.length - approvedN} Correction{needApproval.length - approvedN === 1 ? '' : 's'} <ArrowRight size={15} /></Btn>}
-        </div>
+          {!allApproved && firstPending && <Btn kind="primary" onClick={() => { window.location.hash = `/findings/${firstPending.id}`; }}>Review {needApproval.length - decidedN} Correction{needApproval.length - decidedN === 1 ? '' : 's'} <ArrowRight size={15} /></Btn>}
+        </div>}
       </div>
 
       <div className="grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] gap-4 mt-6">
@@ -106,6 +113,7 @@ export default function Overview({ ctx }: { ctx: Ctx }) {
           <div className="flex gap-4 mt-2 text-[12px] text-ink-2">
             {revParts.map((p) => <span key={p.label} className="flex items-center gap-1.5"><span className={cx('w-2 h-2 rounded-full', p.bar)} />{p.label} <Money c={p.cents} sign className="text-ink" /></span>)}
           </div>
+          {revDecided && <div className="mt-1.5 text-[12px] text-ink-2">Approved <Money c={revApproved} sign className="text-ink font-medium" />{revRejected !== 0 && <> · rejected <Money c={revRejected} sign />, not posted</>}</div>}
         </a>
       </div>
 
@@ -118,21 +126,21 @@ export default function Overview({ ctx }: { ctx: Ctx }) {
           ))}
         </div>
         <div className="flex-1 h-1.5 bg-surface-3 rounded-full overflow-hidden"><div className="h-full bg-accent rounded-full transition-all" style={{ width: `${Math.max(3, progress * 100)}%` }} /></div>
-        <a href="#/findings?filter=awaiting" className="text-[13px] text-ink-2 shrink-0 hover:text-accent">{approvedN} of {needApproval.length} approved</a>
+        <a href="#/findings?filter=awaiting" className="text-[13px] text-ink-2 shrink-0 hover:text-accent">{approvedN} of {needApproval.length} approved{rejectedN ? ` · ${rejectedN} rejected` : ''}</a>
       </div>
 
       {allApproved ? (
         <div className="mt-6 rounded-card bg-green-wash px-6 py-5 flex items-center gap-4">
           <CheckCircle2 size={26} className="text-green shrink-0" />
-          <div className="flex-1"><div className="font-semibold text-[16px]">All caught up</div><div className="text-[14px] text-ink-2">Every correction is approved. Export the workpaper, the entries and the report to circulate.</div></div>
+          <div className="flex-1"><div className="font-semibold text-[16px]">All caught up</div><div className="text-[14px] text-ink-2">{rejectedN ? `Every correction is decided: ${approvedN} approved, ${rejectedN} rejected (kept out of the NetSuite file).` : 'Every correction is approved.'} Export the workpaper, the entries and the report to circulate.</div></div>
           <Btn onClick={() => { window.location.hash = '/report'; }}><FileText size={15} /> Findings Report</Btn>
           <Btn kind="primary" onClick={() => { exportWorkpaper(ctx); setDecision('export:workpaper', { status: 'confirmed', by: reviewerName(), at: new Date().toISOString() }); }}><Download size={15} /> Export Workpaper</Btn>
         </div>
       ) : null}
 
       <div className="grid grid-cols-2 gap-4 mt-6 items-start">
-        {groups.map((g) => {
-          const pending = g.items.filter((x) => needsApproval(x.f) && !isApproved(x.f));
+        {[['inv', 'crd'], ['je', 'ask']].map((keys) => <div key={keys[0]} className="flex flex-col gap-4 min-w-0">{groups.filter((g) => keys.includes(g.key)).map((g) => {
+          const pending = g.items.filter((x) => needsApproval(x.f) && !isDecided(x.f));
           return (
             <section key={g.key} className="bg-surface rounded-card shadow-sh1 overflow-hidden">
               <div className="flex items-center gap-3 px-5 pt-4 pb-3">
@@ -140,19 +148,20 @@ export default function Overview({ ctx }: { ctx: Ctx }) {
                 <div className="flex-1"><div className="font-semibold">{g.title}</div><div className="text-[13px] text-ink-3">{g.sub}</div></div>
                 {g.approvable && (pending.length
                   ? <Btn onClick={() => { const ids = pending.map((x) => x.f.id); ids.forEach((id) => setDecision(id, { status: 'approved', by: reviewerName(), at: new Date().toISOString(), note: `Approved with group: ${g.title}` })); toast({ text: <>Approved {ids.length} {ids.length === 1 ? 'item' : 'items'} · <span className="font-medium">{g.title}</span></>, undo: () => ids.forEach((id) => { setDecision(id, null); r.findings.find((x) => x.id === id)?.actions.forEach((_, i) => setDecision(`task:${id}:${i}`, null)); }) }); }}><Check size={14} /> Approve All</Btn>
-                  : <Pill t="green">Approved</Pill>)}
+                  : g.items.some((x) => ctx.decisions[x.f.id]?.status === 'rejected') ? <Pill t="gray">Decided</Pill> : <Pill t="green">Approved</Pill>)}
               </div>
               {g.items.map((x) => (
                 <a key={x.key} href={`#/findings/${x.f.id}`} className="flex items-center gap-3 px-5 py-2.5 border-t border-line hover:bg-surface-2">
                   {x.f.customer ? <Avatar name={x.f.customer.name} size={26} /> : <span className="w-[26px] h-[26px] rounded-full bg-blue-wash text-blue grid place-items-center"><ShieldQuestion size={13} /></span>}
                   <div className="min-w-0 flex-1"><div className="font-medium text-[14px] truncate">{short(x.f.customer?.name)}</div><div className="text-[12px] text-ink-2 truncate">{x.sub}</div></div>
                   {isApproved(x.f) && <Check size={15} className="text-green" />}
+                  {ctx.decisions[x.f.id]?.status === 'rejected' && <span className="text-[12px] font-medium text-red">Rejected</span>}
                   <span className="text-[14px] font-medium num">{x.amount.includes('$') && !x.amount.startsWith('Up') ? <>{x.amount.slice(0, x.amount.lastIndexOf('.'))}<span className="cents">{x.amount.slice(x.amount.lastIndexOf('.'))}</span></> : x.amount}</span>
                 </a>
               ))}
             </section>
           );
-        })}
+        })}</div>)}
       </div>
 
       <div className="flex items-center gap-6 mt-5 text-[13px]">

@@ -1,10 +1,13 @@
-import { useState } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import { ArrowLeft, Check, Copy, Printer } from 'lucide-react';
 import type { Ctx } from '../../App';
 import type { Finding } from '../../engine/findings';
 import type { Team } from '../../engine/types';
-import { fmtDate, fmtUSD } from '../../engine/util';
+import { fmtDateTime, fmtUSD } from '../../engine/util';
 import { Btn, Money, cx, FilterChip } from '../kit';
+
+/** Lead with the evidence that decides the finding: amendment terms, the Stripe line, late records / register rows. The Findings view uses the same order. */
+export const evRank = (e: Finding['evidence'][number]) => /^contracts\/AM-/.test(e.source.file) ? 0 : e.source.file === 'stripe_invoice_lines.csv' ? 1 : (e.source.file === 'contract_register.csv' || e.label === 'Late record') ? 2 : e.source.file.startsWith('contracts/') ? 3 : 4;
 
 export const TEAMS: Team[] = ['Billing', 'Revenue Accounting', 'Product Operations', 'Controller'];
 export type ReportFilter = 'all' | 'error' | 'under' | 'over' | 'needs_info' | 'valid' | 'awaiting';
@@ -38,7 +41,7 @@ export function summaryText(ctx: Ctx, team?: Team): string {
     const acts = f.actions.filter((a) => !team || a.team === team);
     if (team && !acts.length) continue;
     const amt = f.conditional ? `conditional ${fmtUSD(f.conditional.minCents)}–${fmtUSD(f.conditional.maxCents)}` : `${fmtUSD(f.billingImpactCents, { sign: true })} billing${f.revenueImpactCents ? `, ${fmtUSD(f.revenueImpactCents, { sign: true })} revenue` : ''}`;
-    lines.push(`${f.id} ${short(f.customer?.name)} — ${f.title} (${amt})${decisions[f.id]?.status === 'approved' ? ' ✓ approved' : ''}`);
+    lines.push(`${f.id} ${short(f.customer?.name)} — ${f.title} (${amt})${decisions[f.id]?.status === 'approved' ? ' ✓ approved' : decisions[f.id]?.status === 'rejected' ? ' ✗ rejected' : ''}`);
     for (const a of acts) lines.push(`   ${team ? '' : `[${a.team}] `}${a.action}`);
   }
   if (!team) lines.push('', `${r.findings.filter((f) => f.classification === 'valid').length} other differences explained — no action.`);
@@ -60,10 +63,38 @@ export default function Report({ ctx, team, filter }: { ctx: Ctx; team?: string;
   const scopeLabel = [scopeTeam ? `${scopeTeam} actions` : null, k !== 'all' ? ({ error: 'errors', under: 'underbilling', over: 'overbilling', needs_info: 'needs information', valid: 'valid explanations', awaiting: 'awaiting approval' } as Record<string, string>)[k] : null].filter(Boolean).join(' · ');
   const setScope = (tm: string, fl: string) => { const p = new URLSearchParams(); if (tm) p.set('team', tm); if (fl && fl !== 'all') p.set('filter', fl); window.location.hash = `/report${p.toString() ? `?${p}` : ''}`; };
   const copy = async () => { try { await navigator.clipboard.writeText(summaryText(ctx, scopeTeam)); setCopied(true); setTimeout(() => setCopied(false), 1800); } catch { /* clipboard blocked */ } };
-  // lead with the evidence that decides the finding: amendment terms, the Stripe line, late records / register rows
-  const evRank = (e: Finding['evidence'][number]) => /^contracts\/AM-/.test(e.source.file) ? 0 : e.source.file === 'stripe_invoice_lines.csv' ? 1 : (e.source.file === 'contract_register.csv' || e.label === 'Late record') ? 2 : e.source.file.startsWith('contracts/') ? 3 : 4;
-  const evidenceLine = (f: Finding) => [...f.evidence].sort((a, b) => evRank(a) - evRank(b)).slice(0, 3).map((e) => `${e.source.file.replace(/^contracts\//, '')} ${e.source.ref}${e.source.text ? ` — “${e.source.text.slice(0, 90)}${e.source.text.length > 90 ? '…' : ''}”` : ''}`).join(' · ');
+  const evRef = (e: Finding['evidence'][number]) => {
+    const pdf = /^contracts\/(.+)\.pdf$/.exec(e.source.file);
+    const line = /^p(\d+):L(\d+)$/.exec(e.source.ref);
+    if (pdf) return `${pdf[1]}${line ? ` p.${line[1]} line ${line[2]}` : ''}`;
+    if (e.source.file.endsWith('.pdf')) return e.source.ref; // messages: MSG-…
+    return e.label.includes(e.source.ref) ? '' : e.source.ref;
+  };
+  const evidenceItems = (f: Finding) => [...f.evidence].sort((a, b) => evRank(a) - evRank(b)).slice(0, 3).map((e) => { const ref = evRef(e); return ref && !e.label.includes(ref) ? `${e.label} (${ref})` : e.label; });
+  const firstSentence = (x: string) => (/^(.+?[.!?])(?=\s+[A-Z(]|$)/.exec(x.trim())?.[1] ?? x).trim();
+  const docOf = (f: Finding) => r.billingDocs.find((d) => f.billingDocIds.includes(d.id));
+  const jesOf = (f: Finding) => r.journalEntries.filter((j) => f.jeIds.includes(j.id));
+  const billingCell = (f: Finding) => {
+    const d = docOf(f);
+    if (d) return `${d.type === 'Credit note' ? 'Credit note' : 'Invoice'} ${fmtUSD(d.amountCents)}`;
+    if (f.classification === 'needs_info') return f.conditional ? `Hold · ${fmtUSD(f.conditional.minCents)}–${fmtUSD(f.conditional.maxCents)} if billable` : 'Hold';
+    return '—';
+  };
+  const entryCell = (f: Finding) => {
+    const n = jesOf(f).length;
+    if (n) return `${f.revenueImpactCents ? `${fmtUSD(f.revenueImpactCents, { sign: true })} revenue` : 'Reclass only'}${n > 1 ? ` (${n} entries)` : ''}`;
+    return f.classification === 'error' ? 'None (books already right)' : 'None';
+  };
+  const statusCell = (f: Finding) => decisions[f.id] ? (decisions[f.id].status === 'approved' ? 'Approved' : 'Rejected') : (f.billingDocIds.length || f.jeIds.length) ? 'Awaiting approval' : 'Needs information';
+  const statusTone = (x: string) => x === 'Approved' ? 'text-green' : x === 'Rejected' ? 'text-red' : x === 'Needs information' ? 'text-blue' : 'text-amber';
   const generated = new Date();
+  const nErr = r.findings.filter((f) => f.classification === 'error').length;
+  const nInfo = r.findings.filter((f) => f.classification === 'needs_info').length;
+  const nValid = r.findings.filter((f) => f.classification === 'valid').length;
+  const hasRevenueIncrease = corrections.some((f) => f.revenueImpactCents > 0 && f.billingDocIds.length);
+  const teamsShown = scopeTeam ? [scopeTeam] : TEAMS;
+  const th = 'py-1.5 pr-3 font-medium text-left';
+  const td = 'py-1.5 pr-3 align-top';
 
   return (
     <div className="min-h-screen bg-surface-2 print:bg-white">
@@ -79,65 +110,87 @@ export default function Report({ ctx, team, filter }: { ctx: Ctx; team?: string;
         </div>
       </div>
 
-      <article className="max-w-[860px] mx-auto my-8 print:my-0 bg-surface shadow-sh1 print:shadow-none rounded-card print:rounded-none px-14 py-12 print:px-0 print:py-0 text-[14px] leading-relaxed">
+      <article className="report-print max-w-[860px] mx-auto my-8 print:my-0 bg-surface shadow-sh1 print:shadow-none rounded-card print:rounded-none px-14 py-12 print:px-0 print:py-0 text-[14px] leading-relaxed">
         <header className="border-b border-line pb-5">
           <div className="text-[13px] text-ink-3">RelayCloud · Revenue Accounting · Prepared for Priya Shah, Controller</div>
           <h1 className="text-[26px] font-semibold tracking-tight mt-1">{r.month.longLabel} Billing Review — Findings Report</h1>
-          <div className="text-[13px] text-ink-2 mt-1">Close cutoff {r.config.closeCutoff.replace('T', ' ').slice(0, 16)} MT · Generated {fmtDate(generated.toISOString())}{scopeLabel ? ` · Scope: ${scopeLabel}` : ''}</div>
+          <div className="text-[13px] text-ink-2 mt-1">Close cutoff {fmtDateTime(r.config.closeCutoff)} MT · Generated {generated.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}{scopeLabel ? ` · Scope: ${scopeLabel}` : ''}</div>
         </header>
 
         {!scopeTeam && k === 'all' && (
           <section className="mt-6">
             <h2 className="text-[16px] font-semibold break-after-avoid">Summary</h2>
             <div className="grid grid-cols-4 gap-3 mt-3">
-              {[['Underbilled', fmtUSD(t.underbilledCents), `${M} service`], ['Overbilled', fmtUSD(t.overbilledCents), `${M} service`], [`${M} revenue`, fmtUSD(t.usageRevenueAdjCents + t.platformRevenueAdjCents, { sign: true }), `${r.journalEntries.length} proposed entries`], ['Held, not in totals', r.unverified.length ? `${r.unverified.reduce((s, w) => s + w.units, 0).toLocaleString()} runs` : '—', 'unverified workspace']].map(([l, v, s]) => (
-                <div key={l} className="bg-surface-2 rounded-ctl px-3 py-2.5 print:border print:border-line"><div className="text-[12px] text-ink-2">{l}</div><div className="text-[18px] font-semibold num">{v}</div><div className="text-[12px] text-ink-3">{s}</div></div>
+              {[['Underbilled', fmtUSD(t.underbilledCents), `${M} service`], ['Overbilled', fmtUSD(t.overbilledCents), `${M} service`], [`${M} revenue`, fmtUSD(t.usageRevenueAdjCents + t.platformRevenueAdjCents, { sign: true }), `${r.journalEntries.length} proposed entries`], ['Held, not in totals', r.unverified.length ? `${r.unverified.reduce((s, w) => s + w.units, 0).toLocaleString()} runs` : '—', 'unverified workspace']].map(([l, v, sub]) => (
+                <div key={l} className="bg-surface-2 rounded-ctl px-3 py-2.5 print:border print:border-line"><div className="text-[12px] text-ink-2">{l}</div><div className="text-[18px] font-semibold num">{v}</div><div className="text-[12px] text-ink-3">{sub}</div></div>
               ))}
             </div>
-            <p className="mt-3 text-ink-2">
-              Contract terms and validated usage were recalculated for all {r.customers.length} customers and compared with Stripe billing and the NetSuite ledger.
-              {' '}{r.findings.filter((f) => f.classification === 'error').length} errors need billing corrections and/or {M} entries; {(() => { const n = r.findings.filter((f) => f.classification === 'needs_info').length; return `${n} item${n === 1 ? ' needs' : 's need'} more information`; })()}; {r.findings.filter((f) => f.classification === 'valid').length} differences are explained and need no action.
-              {independent && !independent.mismatches.length ? ` Results tie out to an independent recalculation (${independent.checked} values, $0.00 difference).` : ''}
-              {' '}Billing documents carry {r.month.nextLabel} issue dates; {M} entries post to {r.month.glPeriod}. Nothing is posted until approved.
-            </p>
+            <ul className="mt-3 space-y-1 text-[13px] text-ink-2 list-disc pl-5">
+              <li>All {r.customers.length} customers recalculated from contract terms and validated usage, then compared with Stripe billing and the NetSuite ledger{independent && !independent.mismatches.length ? `; ties out to an independent recalculation (${independent.checked} values, $0.00 difference)` : ''}.</li>
+              <li><span className="text-ink font-medium">{nErr} error{nErr === 1 ? '' : 's'}</span> to correct · <span className="text-ink font-medium">{nInfo} item{nInfo === 1 ? '' : 's'}</span> need{nInfo === 1 ? 's' : ''} more information · {nValid} difference{nValid === 1 ? '' : 's'} explained, no action.</li>
+              <li>Billing documents carry {r.month.nextLabel} issue dates; {M} entries post to {r.month.glPeriod}. Nothing is posted until approved.</li>
+              {hasRevenueIncrease && <li>Revenue increases on underbilled items assume the supplemental invoice is approved and collection is expected; a waived charge is a price concession (ASC 606-10-32-7) and is not recognized.</li>}
+            </ul>
           </section>
         )}
 
-        <section className="mt-7">
-          <h2 className="text-[16px] font-semibold break-after-avoid">{scopeTeam ? `${scopeTeam}: What to Do` : 'Findings Requiring Action'}</h2>
+        {corrections.length > 0 && (
+          <section className="mt-7">
+            <h2 className="text-[16px] font-semibold break-after-avoid">Findings at a Glance</h2>
+            <table className="w-full mt-2 text-[13px] border-collapse">
+              <thead><tr className="text-ink-3 border-b border-line"><th className={th}>#</th><th className={th}>Customer</th><th className={th}>Issue</th><th className={th}>Billing fix</th><th className={th}>{M} entry</th><th className={cx(th, 'pr-0')}>Status</th></tr></thead>
+              <tbody>{corrections.map((f) => { const st = statusCell(f); return (
+                <tr key={f.id} className="border-b border-line break-inside-avoid">
+                  <td className={cx(td, 'mono text-[12px] text-ink-3 whitespace-nowrap')}>{f.id}</td>
+                  <td className={cx(td, 'font-medium')}>{short(f.customer?.name)}</td>
+                  <td className={td}>{f.label}</td>
+                  <td className={cx(td, 'num')}>{billingCell(f)}</td>
+                  <td className={cx(td, 'num')}>{entryCell(f)}</td>
+                  <td className={cx(td, 'pr-0 whitespace-nowrap', statusTone(st))}>{st}</td>
+                </tr>); })}</tbody>
+            </table>
+          </section>
+        )}
+
+        <section className="mt-8">
+          <h2 className="text-[16px] font-semibold break-after-avoid">{scopeTeam ? `${scopeTeam}: Findings` : 'Finding Details'}</h2>
           {corrections.length === 0 && <p className="text-ink-3 mt-2">None in this scope.</p>}
-          {corrections.map((f) => (
-            <div key={f.id} className="mt-4 pt-4 border-t border-line break-inside-avoid">
-              <div className="flex items-baseline gap-3">
-                <span className="mono text-[12px] text-ink-3">{f.id}</span>
-                <span className="font-semibold">{short(f.customer?.name)}</span>
-                <span className="text-ink-2 flex-1">{f.title}</span>
-                <span className="text-right whitespace-nowrap">{f.conditional ? <span className="text-blue">{fmtUSD(f.conditional.minCents)}–{fmtUSD(f.conditional.maxCents)} conditional</span> : <><Money c={f.billingImpactCents} sign className="font-semibold" /><span className="text-ink-3 text-[12px]"> billing</span></>}</span>
-              </div>
-              <p className="mt-1.5">{f.summary}</p>
-              <div className="mt-1.5 text-[13px] text-ink-2"><span className="font-medium text-ink">{M} books: </span>{f.revenueImpactCents ? `${fmtUSD(f.revenueImpactCents, { sign: true })} revenue entry. ` : 'No revenue change. '}{f.booksNote}</div>
-              <div className="mt-1 text-[12px] text-ink-3"><span className="font-medium text-ink-2">Evidence: </span>{evidenceLine(f)}</div>
-              <ul className="mt-2 space-y-0.5">{f.actions.filter((a) => !scopeTeam || a.team === scopeTeam).map((a, i) => <li key={i} className="flex gap-2"><TaskBox d={decisions[`task:${f.id}:${f.actions.indexOf(a)}`]} /><span>{!scopeTeam && <span className="font-medium">{a.team}: </span>}{a.action}</span></li>)}</ul>
-              {(f.billingDocIds.length > 0 || f.jeIds.length > 0) && (
-                <div className={cx('mt-2 text-[12px]', approved(f.id) ? 'text-green' : decisions[f.id] ? 'text-red' : 'text-amber')}>
-                  {decisions[f.id] ? `${decisions[f.id].status === 'approved' ? 'Approved' : 'Rejected'} by ${decisions[f.id].by}, ${new Date(decisions[f.id].at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}${decisions[f.id].note ? ` — “${decisions[f.id].note}”` : ''}` : 'Awaiting Controller approval'}
+          {corrections.map((f) => {
+            const d = docOf(f), js = jesOf(f), ev = evidenceItems(f);
+            const rows: [string, ReactNode][] = [
+              ['What happened', f.summary],
+              ['Billing', d ? `${d.type} ${fmtUSD(d.amountCents)}: ${d.description.replace(/:\s*\$[\d,.]+$/, '')}` : f.classification === 'needs_info' ? 'Hold until resolved' : 'None'],
+              [`${M} books`, <>{firstSentence(f.booksNote)}{js.length ? <span className="mono text-[12px] text-ink-3"> ({js.map((j) => j.id).join(', ')})</span> : null}</>],
+              ...(f.reportNote ? [['Note', f.reportNote] as [string, ReactNode]] : []),
+              ['Evidence', ev.join(' · ')],
+            ];
+            return (
+              <div key={f.id} className="mt-3 pt-3 border-t border-line break-inside-avoid">
+                <div className="flex items-baseline gap-3">
+                  <span className="mono text-[12px] text-ink-3">{f.id}</span>
+                  <span className="font-semibold">{short(f.customer?.name)}</span>
+                  <span className="text-ink-2 flex-1">{f.label}</span>
+                  <span className="text-right whitespace-nowrap">{f.conditional ? <span className="text-blue">{fmtUSD(f.conditional.minCents)}–{fmtUSD(f.conditional.maxCents)} conditional</span> : f.billingImpactCents ? <><Money c={f.billingImpactCents} sign className="font-semibold" /><span className="text-ink-3 text-[12px]"> billing</span></> : <span className="text-blue">Needs information</span>}</span>
                 </div>
-              )}
-            </div>
-          ))}
+                <dl className="mt-1.5 grid grid-cols-[110px_minmax(0,1fr)] gap-x-4 gap-y-0.5 text-[13px] leading-snug">
+                  {rows.map(([l, v]) => <Fragment key={l}><dt className="text-ink-3">{l}</dt><dd className={l === 'Evidence' ? 'text-ink-2' : ''}>{v}</dd></Fragment>)}
+                </dl>
+              </div>
+            );
+          })}
         </section>
 
-        {!scopeTeam && corrections.length > 0 && (
+        {corrections.length > 0 && (
           <section className="mt-8">
             <h2 className="text-[16px] font-semibold break-after-avoid">Actions by Team</h2>
-            <div className="grid grid-cols-2 gap-x-8 gap-y-4 mt-3">
-              {TEAMS.map((tm) => {
+            <div className={cx('mt-3 gap-x-8 gap-y-4', teamsShown.length > 1 ? 'grid grid-cols-2' : '')}>
+              {teamsShown.map((tm) => {
                 const items = corrections.flatMap((f) => f.actions.filter((a) => a.team === tm).map((a) => ({ f, a })));
                 if (!items.length) return null;
                 return (
                   <div key={tm}>
                     <div className="font-semibold">{tm} <span className="text-ink-3 font-normal">({items.length})</span></div>
-                    <ul className="mt-1 space-y-1 text-[13px]">{items.map(({ f, a }, i) => <li key={i} className="flex gap-2"><TaskBox d={decisions[`task:${f.id}:${f.actions.indexOf(a)}`]} /><span><span className="font-medium">{short(f.customer?.name)}:</span> {a.action}</span></li>)}</ul>
+                    <ul className="mt-1 space-y-1 text-[13px]">{items.map(({ f, a }, i) => <li key={i} className="flex gap-2"><TaskBox d={decisions[`task:${f.id}:${f.actions.indexOf(a)}`]} /><span><span className="font-medium">{short(f.customer?.name)}</span> <span className="mono text-[11px] text-ink-3">{f.id}</span>: {a.action}</span></li>)}</ul>
                   </div>
                 );
               })}
@@ -162,14 +215,24 @@ export default function Report({ ctx, team, filter }: { ctx: Ctx; team?: string;
         {valid.length > 0 && (k === 'all' || k === 'valid') && !scopeTeam && (
           <section className="mt-8">
             <h2 className="text-[16px] font-semibold break-after-avoid">Explained — No Action</h2>
-            <ul className="mt-2 space-y-1.5 text-[13px]">{valid.map((f) => <li key={f.id}><span className="font-medium">{short(f.customer?.name)}:</span> {f.title}. <span className="text-ink-2">{f.booksNote}</span></li>)}</ul>
+            <table className="w-full mt-2 text-[13px] border-collapse">
+              <thead><tr className="text-ink-3 border-b border-line"><th className={th}>Customer</th><th className={th}>Difference</th><th className={cx(th, 'pr-0')}>Why no action</th></tr></thead>
+              <tbody>{valid.map((f) => (
+                <tr key={f.id} className="border-b border-line"><td className={cx(td, 'font-medium whitespace-nowrap')}>{short(f.customer?.name)}</td><td className={td}>{f.label}</td><td className={cx(td, 'pr-0 text-ink-2')}>{firstSentence(f.summary)}</td></tr>
+              ))}</tbody>
+            </table>
           </section>
         )}
 
         {fus.length > 0 && (
           <section className="mt-8">
             <h2 className="text-[16px] font-semibold break-after-avoid">Follow-Ups for {r.month.nextLabel}</h2>
-            <ul className="mt-2 space-y-1.5 text-[13px]">{fus.map((x) => <li key={x.id} className="flex gap-2"><span className="text-ink-3">☐</span><span><span className="font-medium">{x.customer.replace(/, Inc\.$/, '')} ({x.team}):</span> {x.title}. <span className="text-ink-2">{x.detail}</span></span></li>)}</ul>
+            <table className="w-full mt-2 text-[13px] border-collapse">
+              <thead><tr className="text-ink-3 border-b border-line"><th className={cx(th, 'w-6')} /><th className={th}>Customer</th><th className={th}>Check in the next run</th><th className={cx(th, 'pr-0')}>Owner</th></tr></thead>
+              <tbody>{fus.map((x) => (
+                <tr key={x.id} className="border-b border-line"><td className={cx(td, 'text-ink-3')}>☐</td><td className={cx(td, 'font-medium whitespace-nowrap')}>{x.customer.replace(/, Inc\.$/, '')}</td><td className={td}>{x.title}{x.amountCents ? ` (${fmtUSD(Math.abs(x.amountCents))} ${x.amountCents > 0 ? 'underbilled' : 'overbilled'})` : ''}</td><td className={cx(td, 'pr-0 whitespace-nowrap text-ink-2')}>{x.team}</td></tr>
+              ))}</tbody>
+            </table>
           </section>
         )}
 

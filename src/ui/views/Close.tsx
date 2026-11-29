@@ -33,19 +33,25 @@ export default function Close({ ctx }: { ctx: Ctx }) {
   const rev = r.totals.usageRevenueAdjCents + r.totals.platformRevenueAdjCents;
   const invoices = r.billingDocs.filter((d) => d.type === 'Supplemental invoice'), credits = r.billingDocs.filter((d) => d.type === 'Credit note');
   const jeAmount = (j: ProposedJE) => j.lines.reduce((s, l) => s + l.debitCents, 0);
+  const cleared = r.journalEntries.filter((j) => decisions[j.findingId]?.status === 'approved').length;
+  const revF = r.findings.filter((f) => f.revenueImpactCents !== 0 && !f.conditional);
+  const revApproved = revF.filter((f) => decisions[f.id]?.status === 'approved').reduce((s, f) => s + f.revenueImpactCents, 0);
+  const revDecided = revF.some((f) => decisions[f.id]?.status === 'approved' || decisions[f.id]?.status === 'rejected');
+  // shown beside the button instead of a browser tooltip
+  const exportNote = cleared === r.journalEntries.length ? '' : cleared ? 'Pending and rejected entries are left out' : 'Approve a correction to export its entries';
 
   return (
     <div className="max-w-[1120px]">
-      <PageHead title="Close & Entries" sub={`Posts to ${r.month.glPeriod} · documents issue in ${r.month.nextLabel}`} right={<Btn onClick={() => downloadJECsv(r)}><Download size={15} /> Export Entries</Btn>} />
+      <PageHead title="Close & Entries" sub={`Posts to ${r.month.glPeriod} · documents issue in ${r.month.nextLabel}`} right={<div className="flex items-center gap-3">{exportNote && <span className="text-[13px] text-ink-3">{exportNote}</span>}<Btn disabled={!cleared} onClick={() => downloadJECsv(r, decisions)}><Download size={15} /> Export {cleared || ''} Approved Entr{cleared === 1 ? 'y' : 'ies'}</Btn></div>} />
       <div className="grid grid-cols-3 gap-4 mb-6">
-        <Stat label="Revenue Change" value={<span className="flex items-center gap-1.5">{rev !== 0 && (rev > 0 ? <ArrowUp size={22} strokeWidth={2.5} className="text-accent" /> : <ArrowDown size={22} strokeWidth={2.5} className="text-accent" />)}<Money c={Math.abs(rev)} /></span>} sub={`${r.journalEntries.length} proposed entries`} onClick={() => { setAcctOpen(true); reveal('net-effect'); }} />
+        <Stat label="Revenue Change" value={<span className="flex items-center gap-1.5">{rev !== 0 && (rev > 0 ? <ArrowUp size={22} strokeWidth={2.5} className="text-accent" /> : <ArrowDown size={22} strokeWidth={2.5} className="text-accent" />)}<Money c={Math.abs(rev)} /></span>} sub={`${r.journalEntries.length} proposed entries${revDecided ? ` · ${fmtUSD(revApproved, { sign: true })} approved` : ''}`} onClick={() => { setAcctOpen(true); reveal('net-effect'); }} />
         <Stat label="Billing Documents" value={String(r.billingDocs.length)} sub={`${invoices.length} invoices ${fmtUSD(invoices.reduce((s, d) => s + d.amountCents, 0))} · ${credits.length} credit ${fmtUSD(credits.reduce((s, d) => s + d.amountCents, 0))}`} onClick={() => reveal('billing-docs')} />
         <Stat label="Controller Approval" value={`${approved} of ${jeFindings}`} sub="corrections approved" to="/findings?filter=awaiting" />
       </div>
 
       <RevenueBridge ctx={ctx} />
 
-      <Card title="Proposed Entries" right={<span className="text-[13px] text-ink-3">Largest first</span>} pad={false} className="mb-4">
+      <Card title="Proposed Entries" right={<span className="text-[13px] text-ink-3">{cleared} of {r.journalEntries.length} approved to post · largest first</span>} pad={false} className="mb-4">
         <div className="mt-2">
           {largestFirst(r.journalEntries, jeAmount, (j) => j.customer.nsId).map((j) => {
             const d = decisions[j.findingId];
@@ -55,7 +61,7 @@ export default function Close({ ctx }: { ctx: Ctx }) {
                   <ChevronRight size={15} className={cx('text-ink-3 transition-transform', open === j.id && 'rotate-90')} />
                   <div className="min-w-0"><div className="font-medium truncate">{j.customer.name.replace(/, Inc\.$/, '')}</div><div className="text-[13px] text-ink-2 truncate">{j.plain}</div></div>
                   <Money c={jeAmount(j)} className="text-right font-medium" />
-                  <span className="text-right">{d ? <Pill t={d.status === 'approved' ? 'green' : 'red'}>{d.status}</Pill> : <Link to={`/findings/${j.findingId}`} className="text-[13px]">Review</Link>}</span>
+                  <span className="text-right">{d ? <Pill t={d.status === 'approved' ? 'green' : 'red'}>{d.status === 'approved' ? 'Approved' : 'Rejected'}</Pill> : <Link to={`/findings/${j.findingId}`} className="text-[13px]">Review</Link>}</span>
                 </button>
                 {open === j.id && <div className="px-5 pb-4 pl-12"><JETable j={j} /></div>}
               </div>
@@ -92,7 +98,7 @@ export default function Close({ ctx }: { ctx: Ctx }) {
         <Collapse title="Kept Out of Totals" meta={`${r.findings.filter((f) => f.conditional).length + r.followUps.filter((x) => x.amountCents).length} items`}>
           <ul className="text-[13px] space-y-2">
             {r.findings.filter((f) => f.conditional).map((f) => <li key={f.id}><Link to={`/findings/${f.id}`}>{f.title}</Link> <span className="text-ink-2">— conditional {fmtUSD(f.conditional!.minCents)}–{fmtUSD(f.conditional!.maxCents)}</span></li>)}
-            {r.followUps.filter((x) => x.amountCents).map((x) => <li key={x.id}><span className="font-medium">{x.customer}:</span> <span className="text-ink-2">{x.title} ({fmtUSD(x.amountCents!)}) — later service</span></li>)}
+            {r.followUps.filter((x) => x.amountCents).map((x) => <li key={x.id}><span className="font-medium">{x.customer}:</span> <span className="text-ink-2">{x.title} ({fmtUSD(Math.abs(x.amountCents!))} {x.amountCents! > 0 ? 'underbilled' : 'overbilled'}) — later service</span></li>)}
           </ul>
         </Collapse>
       </CollapseGroup>
@@ -126,7 +132,7 @@ function RevenueBridge({ ctx }: { ctx: Ctx }) {
           <div className={cx('absolute left-[28%] right-[28%] rounded-[3px]', cls)} style={{ bottom: `${bottom}%`, height: `${Math.max(top - bottom, 1.2)}%` }} />
           {anchor && <div className="absolute left-[24%] right-[24%] h-[4px] bg-surface" style={{ bottom: '12%', transform: 'skewY(-8deg)' }} />}
         </div>
-        <div className="text-[12px] text-center mt-2 leading-tight"><div className="font-medium text-ink truncate">{label}</div>{sub && <div className="text-ink-3 truncate">{sub}</div>}</div>
+        <div className="text-[12px] text-center mt-2 leading-tight"><div className="font-medium text-ink truncate">{label}</div>{sub && <div className="text-ink-3 line-clamp-2">{sub}</div>}</div>
       </>
     );
     return href ? <a key={key} href={href} className="flex-1 min-w-0 rounded-ctl hover:bg-surface-2 px-1 pb-1">{body}</a> : <div key={key} className="flex-1 min-w-0 px-1 pb-1">{body}</div>;
@@ -134,11 +140,11 @@ function RevenueBridge({ ctx }: { ctx: Ctx }) {
   return (
     <Card title="Revenue Bridge" sub={`Booked ${r.month.label} revenue to proposed, one correction at a time`} className="mb-4"
       right={<span className="flex items-center gap-3 text-[12px] text-ink-3"><span className="flex items-center gap-1.5"><i className="w-2.5 h-2.5 rounded-sm bg-accent" />Increase</span><span className="flex items-center gap-1.5"><i className="w-2.5 h-2.5 rounded-sm bg-amber" />Decrease</span></span>}>
-      <div className="flex items-end gap-1 border-b border-line">
+      <div className="flex items-start gap-1 border-b border-line">
         {col('booked', y(booked), 0, 'bg-ink-3/35', 'Booked', fmtUSD(booked), 'in NetSuite', undefined, true, undefined, y(booked))}
         {bars.map(({ f, from, to }) => col(f.id, y(Math.max(from, to)), y(Math.min(from, to)), f.revenueImpactCents > 0 ? 'bg-accent/85' : 'bg-amber/85',
           (f.customer?.name ?? 'Unverified').replace(/, Inc\.$/, ''), fmtUSD(f.revenueImpactCents, { sign: true }), f.label, `#/findings/${f.id}`, false, y(from), y(to)))}
-        {col('proposed', y(proposed), 0, 'bg-accent-ink/80', 'Proposed', fmtUSD(proposed), `${fmtUSD(proposed - booked, { sign: true })} total`, undefined, true, y(proposed))}
+        {col('proposed', y(proposed), 0, 'bg-ink-2', 'Proposed', fmtUSD(proposed), `${fmtUSD(proposed - booked, { sign: true })} total`, undefined, true, y(proposed))}
       </div>
       <div className="text-[12px] text-ink-3 mt-2">Scale zoomed to the corrections (break on the total bars). Click a correction to open its finding.</div>
     </Card>

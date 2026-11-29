@@ -109,3 +109,9 @@ export function fmtDate(iso: string): string {
   const [y, m, d] = iso.slice(0, 10).split('-').map(Number);
   return `${MONTHS[m - 1].slice(0, 3)} ${d}, ${y}`;
 }
+/** Date and wall-clock time exactly as written in the source, no time-zone conversion: "Nov 3, 2026, 8:30 AM". */
+export function fmtDateTime(iso: string): string {
+  const m = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}):(\d{2})/.exec(iso ?? '');
+  if (!m) return /^\d{4}-\d{2}-\d{2}/.test(iso ?? '') ? fmtDate(iso) : iso;
+  return `${fmtDate(m[1])}, ${((+m[2] + 11) % 12) + 1}:${m[3]} ${+m[2] < 12 ? 'AM' : 'PM'}`;
+}

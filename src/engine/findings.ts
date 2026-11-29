@@ -2,7 +2,7 @@
 // follow-ups and controls. Every amount here is derived from ReviewCore; nothing is typed in by hand.
 import { ACCT, ACCT_NAME, type CustomerReview, type ReviewCore } from './review';
 import type { SourceRef, Status, Team } from './types';
-import { dollarsToCents, fmtDate, fmtInt, fmtRate, fmtUSD, ts } from './util';
+import { dollarsToCents, fmtDate, fmtDateTime, fmtInt, fmtRate, fmtUSD, monthLabel, ts } from './util';
 /** Contract prices: drop ".00" on whole-dollar amounts (calculated amounts keep cents). */
 const price$ = (c: number) => fmtUSD(c).replace(/\.00$/, '');
 const pl = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
@@ -38,6 +38,8 @@ export interface Finding {
   flow: { label: string; cents: number; bad?: boolean }[];
   /** the one suggested next step */
   action: { kind: 'invoice' | 'credit' | 'entry' | 'verify' | 'decide' | 'none'; label: string; cents?: number };
+  /** one-line accounting note for the printed report (the full reasoning stays in booksNote) */
+  reportNote?: string;
 }
 
 export interface ProposedBillingDoc {
@@ -208,7 +210,7 @@ export function buildResult(core: ReviewCore): ReviewResult {
         summary = `Quantity is right (${fmtInt(u.billedUnits ?? 0)} runs) but the Stripe price unit amount is ${fmtRate(u.billedRateMicros)}; the executed order form sets ${fmtRate(u.rateMicros)} and no amendment changes it.`;
         const prior = core.loaded.tables['stripe_invoice_lines.csv'].find((l) => l.price_id === u.invoiceLines[0].priceId && l.period_start.slice(0, 10) < month.start && l.product_id === 'prod_workflow_run');
         root = prior && prior.unit_amount_decimal !== core.loaded.tables['stripe_invoice_lines.csv'].find((l) => l.id === u.invoiceLines[0].lineId)?.unit_amount_decimal
-          ? `Same customer price ${u.invoiceLines[0].priceId} billed ${prior.unit_amount_decimal}¢/run for ${prior.period_start.slice(0, 7)} service and ${(u.billedRateMicros / 10_000).toFixed(2)}¢/run for ${M}: the price's unit amount changed with no executed document behind it — a billing configuration error, not a contract change.`
+          ? `Same customer price ${u.invoiceLines[0].priceId} billed ${fmtRate(Math.round(Number(prior.unit_amount_decimal) * 10_000))}/run for ${monthLabel(prior.period_start.slice(0, 7), true)} service and ${fmtRate(u.billedRateMicros)}/run for ${M}: the price's unit amount changed with no executed document behind it — a billing configuration error, not a contract change.`
           : `Stripe price ${u.invoiceLines[0].priceId} unit amount does not match the executed order form, and no amendment supports it.`;
       } else if (amendAllow && u.billedUnits !== null && u.billedUnits === u.units - amendAllow.doc.includedRuns!.value.from) {
         r = 'USAGE_ALLOWANCE'; title = `Allowance amendment not applied — billed ${fmtInt(u.billedUnits)} runs instead of ${fmtInt(u.billableUnits)}`;
@@ -216,7 +218,7 @@ export function buildResult(core: ReviewCore): ReviewResult {
         root = `contract_register shows no billing_loaded_at for ${amendAllow.doc.documentId.value}: the signed amendment never reached Stripe.`;
       } else if (lateUnits && u.billedUnits !== null && u.billedUnits + lateUnits === u.billableUnits) {
         r = 'USAGE_LATE'; title = `${fmtInt(lateUnits)} runs ingested after the usage invoice was issued`;
-        summary = `${u.lateRecords.map((x) => `${x.record_id} (${x.service_date}, ${fmtInt(x.units)} runs) ingested ${x.ingested_at}`).join('; ')} — after ${usageInvoiceRef(c)} was finalized, but before close cutoff.`;
+        summary = `${u.lateRecords.map((x) => `${x.record_id} (${fmtDate(x.service_date)}, ${fmtInt(x.units)} runs) arrived ${fmtDateTime(x.ingested_at)}`).join('; ')} — after ${usageInvoiceRef(c)} was finalized, but before close cutoff.`;
         root = 'Late-arriving metering record (timing). The record is valid October activity and is in the batch control totals.';
       } else {
         title = `Billed usage quantity differs from validated usage`;
@@ -275,7 +277,7 @@ export function buildResult(core: ReviewCore): ReviewResult {
       const ap = c.approvals.find((a) => a.status === 'cancelled');
       nf({
         rule: rule.CREDIT_VOID, title: `Voided ${u$(x.amountCents)} credit note — no effect`, customer: cust(c), servicePeriod: M, classification: 'valid', kind: 'No action', priority: 'low',
-        summary: `${x.number} was created ${x.created} and voided ${x.voidedAt}. Only issued notes affect billing; nothing was posted to NetSuite.`,
+        summary: `${x.number} was created ${fmtDateTime(x.created)} and voided ${fmtDateTime(x.voidedAt)}. Only issued notes affect billing; nothing was posted to NetSuite.`,
         rootCause: ap ? `${ap.approval_reference}: ${ap.note}` : 'Credit created in error and voided.', billingImpactCents: 0, revenueImpactCents: 0,
         booksNote: 'No change. Confirmed no credit memo or reversal exists in the GL extract.',
         calc: usageCalcRows(c), evidence: [{ label: `Credit note ${x.number}`, source: { file: 'stripe_credit_notes.csv', ref: x.id, text: `status ${x.status}, voided ${x.voidedAt}` } }, ...(ap ? [{ label: `Note ${ap.approval_id}`, source: { file: 'review_inputs/approvals.csv', ref: ap.approval_id, text: ap.note } }] : [])],
@@ -285,7 +287,7 @@ export function buildResult(core: ReviewCore): ReviewResult {
     for (const req of c.approvals.filter((a) => a.status === 'requested' && a.service_month === month.ym)) {
       nf({
         rule: rule.REQUEST_UNAPPROVED, title: `${u$(dollarsToCents(req.amount_usd))} concession requested — not approved`, customer: cust(c), servicePeriod: M, classification: 'valid', kind: 'No action', priority: 'low',
-        summary: `${req.approval_reference}: ${req.note}`, rootCause: 'An unapproved request does not authorize a credit or a revenue reduction.', billingImpactCents: 0, revenueImpactCents: 0,
+        summary: `${u$(dollarsToCents(req.amount_usd))} requested (${req.approval_reference}) but never approved, so no credit or revenue reduction is due.`, rootCause: 'An unapproved request does not authorize a credit or a revenue reduction.', billingImpactCents: 0, revenueImpactCents: 0,
         booksNote: 'No change to billing or revenue unless the Controller approves.',
         calc: [{ label: 'Requested', value: u$(dollarsToCents(req.amount_usd)) }, { label: 'Approved', value: u$(0), strong: true }],
         evidence: [{ label: `Request ${req.approval_id}`, source: { file: 'review_inputs/approvals.csv', ref: req.approval_id, text: req.note } }],
@@ -351,9 +353,10 @@ export function buildResult(core: ReviewCore): ReviewResult {
         kind: p.billingDiffCents && rv.adjCents ? 'Billing correction + October adjustment' : p.billingDiffCents ? 'Billing correction only' : 'October adjustment only',
         priority: 'high',
         summary: am ? `${am.doc.documentId.value} increases the annual platform rate from ${price$(am.doc.annualPlatformCents!.value.from)} to ${price$(am.doc.annualPlatformCents!.value.to)} effective ${fmtDate(am.doc.effectiveFrom.value)} and states a ${u$(charge?.cents ?? 0)} ${M} catch-up. No catch-up invoice exists, and ${M} revenue was recognized on the original ${price$(c.order.annualPlatformCents)} plan only.` : 'See calculation.',
-        rootCause: am ? `contract_register shows no billing_loaded_at for ${am.doc.documentId.value}; the revenue plan was last updated ${rv.plan?.updatedAt.slice(0, 10) ?? '—'} (before signature).` : 'Contract terms not reflected in billing or plan.',
+        rootCause: am ? `contract_register shows no billing_loaded_at for ${am.doc.documentId.value}; the revenue plan was last updated ${rv.plan?.updatedAt ? fmtDate(rv.plan.updatedAt) : '—'} (before signature).` : 'Contract terms not reflected in billing or plan.',
         billingImpactCents: p.billingDiffCents, revenueImpactCents: rv.adjCents,
         booksNote: `${M} platform revenue increases by ${u$(rv.adjCents)} (Dr 2200 / Cr 4000). Because nothing extra was billed in ${M}, the customer's deferred revenue moves further into a net debit, so the contract asset reclass increases by ${u$(c.contractAsset.reclassCents)} (incremental only — the baseline reclass of ${u$(c.contractAsset.booked1160)} is already in the GL). When the ${month.nextLabel} catch-up invoice posts (Dr 1100 / Cr 2200) it reduces the contract asset — it is not revenue again.${charge && c.contractAsset.reclassCents > 0 ? ` Presentation: company policy reclassifies any customer net debit in 2200 to 1160 (contract asset), so the catch-up sits there until billed. Under ASC 606-10-45-4 the catch-up is an unconditional right to invoice for service already delivered and could instead be shown as an unbilled receivable; revenue and the amount are the same either way.` : ''}${rv.adjCents > 0 ? ' The revenue increase follows the executed amendment; if the Controller waives the catch-up charge, treat it as a price concession and revisit.' : ''}`,
+        reportNote: charge && c.contractAsset.reclassCents > 0 ? 'The unbilled catch-up is presented in 1160 (contract asset) per company policy; under ASC 606-10-45-4 it could instead be shown as an unbilled receivable. Amounts and revenue are the same either way.' : undefined,
         calc: [
           ...p.comparisons.filter((x) => !x.expected.laterService).map((x) => ({ label: `Platform invoice ${fmtDate(x.expected.periodStart)}–${fmtDate(x.expected.periodEnd)}: expected ${u$(x.expected.cents)}, billed ${x.actual ? `${u$(x.actual.cents)} (${x.actual.number})` : 'none'}`, value: u$(x.diffCents, { sign: true }) })),
           ...p.additionalCharges.map((x) => ({ label: `${x.label} (contract): expected ${u$(x.cents)}, billed ${u$(x.billedCents)}`, value: u$(x.cents - x.billedCents, { sign: true }) })),
@@ -383,7 +386,7 @@ export function buildResult(core: ReviewCore): ReviewResult {
       if (p.billingDiffCents > 0) doc(f, { type: 'Supplemental invoice', customer: cust(c), against: charge ? `${charge.label} per ${am?.doc.documentId.value}` : 'platform', servicePeriod: f.servicePeriod, amountCents: p.billingDiffCents, issue: nextIssue, description: charge ? `${charge.label}: ${u$(charge.cents)}` : 'Platform correction', postingNote: 'Dr 1100 AR / Cr 2200 deferred platform revenue — reduces the contract asset, not revenue' });
       if (rv.adjCents) je(f, c, `${M} platform revenue — upgrade increment`, rv.adjCents > 0 ? [[ACCT.DEFERRED, rv.adjCents, 0, 'Recognize upgrade increment'], [ACCT.PLATFORM_REV, 0, rv.adjCents, `${M} platform revenue`]] : [[ACCT.PLATFORM_REV, -rv.adjCents, 0, 'Reduce platform revenue'], [ACCT.DEFERRED, 0, -rv.adjCents, 'Restore deferred revenue']], rv.components.map((x) => `${x.label}: ${x.formula} = ${u$(x.cents)}`).join('; ') + `; booked ${u$(rv.bookedCents)}`);
       if (c.contractAsset.reclassCents) je(f, c, `${M} contract asset reclass — incremental`, c.contractAsset.reclassCents > 0 ? [[ACCT.CONTRACT_ASSET, c.contractAsset.reclassCents, 0, 'Platform contract asset'], [ACCT.DEFERRED, 0, c.contractAsset.reclassCents, 'Reclass net debit out of deferred revenue']] : [[ACCT.DEFERRED, -c.contractAsset.reclassCents, 0, 'Reverse excess reclass'], [ACCT.CONTRACT_ASSET, 0, -c.contractAsset.reclassCents, 'Platform contract asset']], `Net 2200+1160 after correction ${u$(c.contractAsset.positionAfterCents)} debit → required 1160 ${u$(c.contractAsset.required1160)}; already reclassified ${u$(c.contractAsset.booked1160)}; incremental ${u$(c.contractAsset.reclassCents)}`);
-      if (p.laterServiceDiffCents) fu(f, { customer: c.name, period: month.nextLabel, title: `${month.nextLabel} platform invoice billed at the old rate`, detail: p.comparisons.filter((x) => x.expected.laterService && x.diffCents).map((x) => `${x.actual?.number ?? 'missing'}: expected ${u$(x.expected.cents)} (${x.expected.basis}), billed ${u$(x.actual?.cents ?? 0)}`).join('; ') + `. ${month.nextLabel} service — correct in the ${month.nextLabel} review, not part of ${M}.`, team: 'Billing', amountCents: p.laterServiceDiffCents });
+      if (p.laterServiceDiffCents) fu(f, { customer: c.name, period: month.nextLabel, title: `Correct the ${month.nextLabel} platform invoice — billed at the old rate`, detail: p.comparisons.filter((x) => x.expected.laterService && x.diffCents).map((x) => `${x.actual?.number ?? 'missing'}: expected ${u$(x.expected.cents)} (${x.expected.basis}), billed ${u$(x.actual?.cents ?? 0)}`).join('; ') + `. ${month.nextLabel} service — correct in the ${month.nextLabel} review, not part of ${M}.`, team: 'Billing', amountCents: p.laterServiceDiffCents });
       if (rv.planNeedsUpdate) fu(f, { customer: c.name, period: 'Remaining term', title: `Update revenue plan ${rv.plan?.planId}`, detail: rv.planNeedsUpdate.reason + (am ? ` (increment ${price$(am.doc.annualPlatformCents!.value.to - am.doc.annualPlatformCents!.value.from)}/yr from ${fmtDate(am.doc.effectiveFrom.value)}).` : '.'), team: 'Revenue Accounting' });
     } else if (p.laterServiceDiffCents) {
       fu(null, { customer: c.name, period: month.nextLabel, title: `${month.nextLabel} platform invoice differs from contract`, detail: 'Later-service difference — review next month.', team: 'Billing', amountCents: p.laterServiceDiffCents });
@@ -537,7 +540,7 @@ function buildControls(r: ReviewResult): Control[] {
   add({ id: 'USG-1', area: 'Usage', name: 'Usage export de-duplicated on record_id', status: uv.conflictingDuplicates.length ? 'fail' : 'pass', detail: `${fmtInt(uv.rawRows)} physical rows → ${fmtInt(uv.uniqueRecords)} unique records (${uv.exactDuplicates.length} exact duplicate excluded, ${uv.conflictingDuplicates.length} conflicting); ${uv.inactive} inactive, ${uv.replaced} replaced versions`, items: [...uv.exactDuplicates.map((d) => `${d.record_id} (${d.product_account_id}, ${d.service_date}, ${d.units} runs) repeated byte-identical — counted once`), ...uv.conflictingDuplicates.map((d) => `${d.record_id} repeated with different values — needs review`)] });
   const bad = uv.batchTie.filter((b) => !b.ok);
   add({ id: 'USG-2', area: 'Usage', name: 'De-duplicated usage ties to independent batch controls', status: bad.length ? 'fail' : 'pass', detail: `${uv.batchTie.length - bad.length}/${uv.batchTie.length} service dates tie on record count and units (after de-duplication, before excluding unverified accounts)`, items: bad.map((b) => `${b.date}: ${b.records} records/${b.units} units vs control ${b.ctlRecords}/${b.ctlUnits}`) });
-  const late = r.customers.flatMap((c) => c.usage.lateRecords.map((x) => `${c.name}: ${x.record_id} ${x.service_date} (${x.units} runs) ingested ${x.ingested_at}, after the usage invoice`));
+  const late = r.customers.flatMap((c) => c.usage.lateRecords.map((x) => `${c.name}: ${x.record_id} ${fmtDate(x.service_date)} (${fmtInt(x.units)} runs) arrived ${fmtDateTime(x.ingested_at)}, after the usage invoice`));
   add({ id: 'USG-3', area: 'Usage', name: 'Evidence timing: ingestion vs invoice and close cutoff', status: late.length ? 'warn' : 'pass', detail: `${uv.afterCutoff.length} records ingested after the close cutoff (excluded) · ${pl(late.length, 'record')} arrived after the customer's usage invoice was issued`, items: late });
   add({ id: 'USG-4', area: 'Usage', name: 'Explicit zero-use days retained as records', status: 'info', detail: `${uv.zeroUnitRecords} zero-unit daily records kept (they count as records in batch controls, not as missing data)` });
 
@@ -593,7 +596,7 @@ function buildNextRun(r: ReviewResult, _nextStart: string): NextRunCheck[] {
   const inv = r.loaded.tables['stripe_invoices.csv'];
   const lines = r.loaded.tables['stripe_invoice_lines.csv'];
   const cns = r.loaded.tables['stripe_credit_notes.csv'];
-  for (const d of r.billingDocs) {
+  for (const d of [...r.billingDocs].sort((a, b) => b.amountCents - a.amountCents || a.id.localeCompare(b.id))) {
     const c = r.customers.find((x) => x.nsId === d.customer.nsId)!;
     const found = d.type === 'Credit note'
       ? cns.some((n) => n.customer_id === c.stripeId && n.status === 'issued' && Number(n.amount) === d.amountCents)
@@ -670,9 +673,10 @@ function decorate(f: Finding, core: ReviewCore, docs: ProposedBillingDoc[], jes:
     case rule.CREDIT_UNAPPROVED: f.label = 'Credit without approval'; f.flow = usageFlow(); break;
     case rule.NO_PRODUCT_ACCOUNT: f.label = 'No verified product account'; f.facts = [{ label: 'Verified product accounts', value: '0', bad: true }, { label: 'Usage', value: 'Not determinable', bad: true }, { label: 'Allowance', value: n(u!.allowance.value) }, { label: 'Rate', value: `${fmtRate(u!.rateMicros)}/run` }]; break;
   }
-  const hasJE = jes.some((j) => f.jeIds.includes(j.id));
+  const jeN = jes.filter((j) => f.jeIds.includes(j.id)).length;
+  const hasJE = jeN > 0;
   if (f.classification === 'needs_info') f.action = f.rule === rule.UNVERIFIED ? { kind: 'verify', label: 'Ask Product Ops to verify owner' } : f.rule === rule.NO_PRODUCT_ACCOUNT ? { kind: 'verify', label: 'Ask Product Ops to verify workspaces' } : { kind: 'decide', label: 'Confirm approval' };
-  else if (doc) f.action = { kind: doc.type === 'Credit note' ? 'credit' : 'invoice', label: `${doc.type === 'Credit note' ? 'Issue credit note' : 'Issue invoice'} ${fmtUSD(doc.amountCents)}${hasJE ? ' + entry' : ''}`, cents: doc.amountCents };
+  else if (doc) f.action = { kind: doc.type === 'Credit note' ? 'credit' : 'invoice', label: `${doc.type === 'Credit note' ? 'Issue credit note' : 'Issue invoice'} ${fmtUSD(doc.amountCents)}${hasJE ? (jeN === 1 ? ' + entry' : ` + ${jeN} entries`) : ''}`, cents: doc.amountCents };
   else if (hasJE) f.action = { kind: 'entry', label: 'Post entry', cents: Math.abs(f.revenueImpactCents) };
 }
 

@@ -1,11 +1,10 @@
 @import "tailwindcss";
-@import url('https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap');
 
 /* Calm, neutral, modern: one accent, color only where it carries meaning. */
 @theme {
   --color-ink: #1C1B19;
   --color-ink-2: #5B5A55;
-  --color-ink-3: #94938D;
+  --color-ink-3: #73726C; /* 4.6:1 on surface-2: secondary text meets WCAG AA */
   --color-line: #EDECE8;
   --color-line-2: #E2E0DA;
   --color-surface: #FFFFFF;
@@ -21,6 +20,7 @@
   --color-amber: #9A6200;
   --color-amber-wash: #FCF4E2;
   --color-amber-line: #F2DFB2;
+  --color-warning: #F2B33D; /* status fill for 'Review' tiles: lighter than red so the two never merge for colour-blind readers */
   --color-red: #C0362C;
   --color-red-wash: #FDEEEC;
   --color-red-line: #F6CFCA;
@@ -61,3 +61,6 @@ h1, h2, h3 { letter-spacing: -0.015em; }
 
 @keyframes toast-in { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
 .toast-in { animation: toast-in 180ms ease-out; }
+
+/* Findings Report: print a little smaller so the PDF stays compact */
+@media print { .report-print { zoom: 0.85; } }

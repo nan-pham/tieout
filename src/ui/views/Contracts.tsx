@@ -37,7 +37,7 @@ export default function Contracts({ ctx }: { ctx: Ctx }) {
             <th><SortHeader k="start" first="asc" sort={sort} setSort={setSort}>Start</SortHeader></th>
             <th><SortHeader k="end" first="asc" sort={sort} setSort={setSort}>End</SortHeader></th>
             <th className="r"><SortHeader k="fee" right sort={sort} setSort={setSort}>Platform Fee</SortHeader></th>
-            <th className="r"><SortHeader k="allow" right sort={sort} setSort={setSort}>Included runs</SortHeader></th>
+            <th className="r"><SortHeader k="allow" right sort={sort} setSort={setSort}>Included Runs</SortHeader></th>
             <th className="r"><SortHeader k="rate" right sort={sort} setSort={setSort}>Overage</SortHeader></th>
             <th><SortHeader k="amend" sort={sort} setSort={setSort}>Amendments</SortHeader></th>
             <th className="r"><SortHeader k="reviewed" first="asc" right sort={sort} setSort={setSort}>Reviewed</SortHeader></th></tr></thead>

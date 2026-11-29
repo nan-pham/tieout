@@ -103,7 +103,7 @@ export function Stat({ label, value, sub, t, to, onClick }: { label: string; val
   );
   const cls = cx('relative block text-left rounded-card px-5 py-4 bg-surface shadow-sh1', clickable && 'group cursor-pointer transition hover:-translate-y-px hover:shadow-[0_4px_14px_rgba(16,16,24,0.08),0_0_0_1px_rgba(85,56,217,0.25)]');
   if (to) return <a href={`#${to}`} className={cls}>{body}</a>;
-  if (onClick) return <button onClick={onClick} className={cx(cls, 'w-full')}>{body}</button>;
+  if (onClick) return <button onClick={onClick} className={cx(cls, 'w-full flex flex-col')}>{body}</button>;
   return <div className={cls}>{body}</div>;
 }
 
@@ -317,7 +317,7 @@ export function SignOff({ d, onDo, onUndo, verb = 'Reviewed', doLabel = 'Mark re
     <span className="inline-flex items-center gap-2 justify-end" onClick={(e) => e.stopPropagation()}>
       <button role="checkbox" aria-checked={!!d} aria-disabled={locked} aria-label={tip} title={tip} onClick={locked ? undefined : d ? onUndo : onDo}
         className={cx('w-[18px] h-[18px] rounded-[5px] grid place-items-center transition-colors shrink-0',
-          d ? 'bg-green text-white hover:bg-green/80' : locked ? 'bg-surface-2 border-[1.5px] border-line text-transparent cursor-not-allowed' : 'bg-surface border-[1.5px] border-line-2 hover:border-accent text-transparent hover:text-accent/40')}>
+          d ? 'bg-green text-white hover:bg-green/80' : locked ? 'bg-surface-3 border-[1.5px] border-line-2 text-transparent cursor-not-allowed' : 'bg-surface border-[1.5px] border-ink-3/70 hover:border-accent text-transparent hover:text-accent/40')}>
         <CheckIcon size={13} strokeWidth={3} />
       </button>
       <span title={d ? `${verb} by ${d.by} · ${when}` : undefined} className={cx(!d && 'invisible')}><Avatar name={who || 'X'} size={22} font={10} /></span>

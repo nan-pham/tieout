@@ -45,7 +45,7 @@ export default function CustomerDetail({ ctx, nsId }: { ctx: Ctx; nsId: string }
           <Card title="Key Terms" right={<PdfLink file={o.file}>Signed order form</PdfLink>}>
             <div className="grid grid-cols-3 gap-4 text-[13px] mt-1">
               <div><div className="text-ink-3">Platform Fee</div><div className="font-medium"><Money c={o.platformFeeCents.value} whole plainCents /> / {o.platformFeeUnit}</div></div>
-              <div><div className="text-ink-3">Included runs</div><div className="font-medium">{fmtInt(o.includedRuns.value)} / month</div></div>
+              <div><div className="text-ink-3">Included Runs</div><div className="font-medium">{fmtInt(o.includedRuns.value)} / month</div></div>
               <div><div className="text-ink-3">Overage</div><div className="font-medium">{fmtRate(o.overageRateMicros.value)} / run</div></div>
             </div>
             {c.amendments.map((a) => <div key={a.doc.documentId.value} className="mt-3 text-[13px] flex items-center gap-2"><DocLink file={a.doc.file} id={a.doc.documentId.value} /> effective {fmtDate(a.doc.effectiveFrom.value)} {a.loadedToBilling ? <Pill t="green">Loaded to billing</Pill> : <Pill t="red">Not in billing</Pill>}</div>)}

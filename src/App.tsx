@@ -2,9 +2,9 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { BookOpen, CalendarClock, CalendarDays, CheckCheck, FileSearch, FolderOpen, LayoutDashboard, Receipt, ScrollText, ShieldCheck } from 'lucide-react';
 import { compareToIndependent, runReview, type Comparison, type IndependentExpected, type ReviewResult } from './engine';
 import type { ReviewConfig } from './engine/types';
-import { fmtDate } from './engine/util';
+import { fmtDate, fmtDateTime } from './engine/util';
 import { buildPackage, sampleFiles, type RawFile } from './ui/loadFiles';
-import { useDecisions, useFindingDecisions } from './ui/decisions';
+import { clearStoredDecisions, useDecisions, useFindingDecisions } from './ui/decisions';
 import { FileUrls, ToastProvider, cx } from './ui/kit';
 import Overview from './ui/views/Overview';
 import Controls from './ui/views/Controls';
@@ -72,7 +72,7 @@ export default function App() {
   const [cfg, setCfg] = useState<ReviewConfig | undefined>(undefined);
   const [loadedAt, setLoadedAt] = useState<Date | null>(null);
   const [replaced, setReplaced] = useState<string[]>([]);
-  const { decisions, setDecision } = useFindingDecisions(r?.month.ym ?? 'none', r?.findings ?? NO_FINDINGS);
+  const { decisions, setDecision, clear: clearDecisions } = useFindingDecisions(r?.month.ym ?? 'none', r?.findings ?? NO_FINDINGS);
 
   const run = useCallback(async (files: RawFile[], label: string, config?: ReviewConfig, keepReplaced = false) => {
     setBusy('Reading files…'); setError(null);
@@ -116,6 +116,13 @@ export default function App() {
     await run(next, `${baseLabel} · ${names.length} file${names.length === 1 ? '' : 's'} replaced`, cfg, true);
   }, [files, replaced, baseLabel, cfg, run]);
   const resetPackage = useCallback(() => { sampleFiles().then((f) => run(f, 'Supplied October 2026 package')); }, [run]);
+  // Reset demo: back to the supplied package with no sign-offs for its month. Data and calculations are untouched.
+  const resetDemo = useCallback(async () => {
+    let demoMonth: string | null = null;
+    try { demoMonth = ((await (await fetch(`${import.meta.env.BASE_URL}sample-package/review_inputs/review_config.json`)).json()) as ReviewConfig).reviewMonth; } catch { /* fall back to the month on screen */ }
+    if (!demoMonth || demoMonth === r?.month.ym) clearDecisions(); else clearStoredDecisions(demoMonth);
+    await run(await sampleFiles(), 'Supplied October 2026 package');
+  }, [r, run, clearDecisions]);
 
 
   const ctx = useMemo<Ctx | null>(() => (r ? { r, independent, decisions, setDecision, sourceLabel, replaceFiles, resetPackage, loadedAt, replaced, runError: error } : null), [error, r, independent, decisions, setDecision, sourceLabel, replaceFiles, resetPackage, loadedAt, replaced]);
@@ -131,7 +138,7 @@ export default function App() {
       <div className="text-ink-2 mt-1 text-[13px]">{busy ?? 'Starting…'}</div>
       <div className="text-ink-3 mt-3 text-[12px]">Reading 12 extracts and 32 contracts, validating usage, recalculating billing and revenue — all in your browser.</div>
     </div>);
-  else if (path === '/load' || !ctx) view = <Load onRun={run} busy={busy} error={error} hasResult={!!ctx} />;
+  else if (path === '/load' || !ctx) view = <Load onRun={run} busy={busy} error={error} hasResult={!!ctx} onResetDemo={resetDemo} signOffs={Object.keys(decisions).length} />;
   else if (path === '/controls') view = <Controls ctx={ctx} />;
   else if (path === '/billing' || path === '/customer') view = <Reconciliation ctx={ctx} selected={arg} />;
   else if (path === '/findings') view = <Findings ctx={ctx} id={arg} filter={params.get('filter') ?? undefined} />;
@@ -141,7 +148,8 @@ export default function App() {
   else view = <Overview ctx={ctx} />;
 
   if (ctx && path === '/report') return <FileUrls.Provider value={urls}><Report ctx={ctx} team={params.get('team') ?? undefined} filter={params.get('filter') ?? undefined} /></FileUrls.Provider>;
-  const openCount = ctx ? ctx.r.findings.filter((f) => f.classification !== 'valid' && decisions[f.id]?.status !== 'approved').length : 0;
+  // corrections awaiting a Controller decision: matches the Overview headline and its Review button
+  const openCount = ctx ? ctx.r.findings.filter((f) => (f.billingDocIds.length > 0 || f.jeIds.length > 0) && decisions[f.id]?.status !== 'approved' && decisions[f.id]?.status !== 'rejected').length : 0;
   return (
     <FileUrls.Provider value={urls}><ToastProvider>
     <div className="min-h-screen">
@@ -186,19 +194,18 @@ export default function App() {
 function PeriodBar({ ctx }: { ctx: Ctx }) {
   const { r } = ctx;
   const last = new Date(Date.parse(r.month.end) - 86_400_000).toISOString().slice(0, 10);
-  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(r.config.closeCutoff);
-  const cutoff = m ? `${fmtDate(`${m[1]}-${m[2]}-${m[3]}`)}, ${((+m[4] + 11) % 12) + 1}:${m[5]} ${+m[4] < 12 ? 'AM' : 'PM'} MT` : r.config.closeCutoff;
+  const cutoff = `${fmtDateTime(r.config.closeCutoff)} MT`;
   return (
     <div className="no-print sticky top-0 z-30 -mx-10 px-10 py-2.5 mb-6 bg-surface-2/85 backdrop-blur border-b border-line flex items-center gap-3 text-[13px]">
-      <span className="inline-flex items-center gap-2 rounded-full bg-surface shadow-sh1 pl-2.5 pr-3 py-1">
+      <span className="inline-flex items-center gap-2 rounded-full bg-surface shadow-sh1 pl-2.5 pr-3 py-1 whitespace-nowrap shrink-0">
         <CalendarDays size={14} className="text-accent" />
         <span className="text-ink-3">Period</span>
         <span className="font-semibold text-ink">{r.month.longLabel}</span>
       </span>
-      <span className="text-ink-2">{fmtDate(r.month.start).replace(/, \d{4}$/, '')} – {fmtDate(last)}</span>
-      <span className="text-ink-3">·</span>
-      <span className="text-ink-2">Close cutoff {cutoff}</span>
-      <a href="#/load" className="ml-auto text-ink-3 hover:text-accent truncate max-w-[340px]" title="Run a review on another month's files">{ctx.sourceLabel} · Change</a>
+      <span className="text-ink-2 whitespace-nowrap hidden xl:inline">{fmtDate(r.month.start).replace(/, \d{4}$/, '')} – {fmtDate(last)}</span>
+      <span className="text-ink-3 hidden xl:inline">·</span>
+      <span className="text-ink-2 whitespace-nowrap">Close cutoff {cutoff}</span>
+      <a href="#/load" className="ml-auto min-w-0 max-w-[340px] flex text-ink-3 hover:text-accent" title="Run a review on another month's files"><span className="truncate">{ctx.sourceLabel}</span><span className="shrink-0 whitespace-pre"> · Change</span></a>
     </div>
   );
 }

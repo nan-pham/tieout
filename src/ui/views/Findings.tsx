@@ -1,12 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, BadgeCheck, BookOpen, Check, ClipboardList, FileText, Receipt, RotateCcw, ShieldQuestion, X } from 'lucide-react';
 import type { Ctx } from '../../App';
 import type { Finding } from '../../engine/findings';
 import type { Team } from '../../engine/types';
 import { fmtUSD } from '../../engine/util';
 import { reviewerName } from '../decisions';
-import { Avatar, Btn, Card, Collapse, Link, Money, PageHead, Pill, Source, cx, CollapseGroup, FilterChip, SignOff, useToast } from '../kit';
+import { Avatar, Btn, Card, Collapse, Link, Money, PageHead, Pill, Source, cx, CollapseGroup, FilterChip, SignOff, reveal, useToast } from '../kit';
 import { JETable } from './Close';
+import { evRank } from './Report';
 
 type Tab = 'action' | 'approved' | 'explained';
 type Sub = 'all' | 'under' | 'over' | 'info';
@@ -81,7 +82,7 @@ export default function Findings({ ctx, id, filter }: { ctx: Ctx; id?: string; f
                 {f.customer ? <Avatar name={f.customer.name} /> : <span className="w-[30px] h-[30px] rounded-full bg-blue-wash text-blue grid place-items-center"><ShieldQuestion size={15} /></span>}
                 <div className="min-w-0 flex-1">
                   <div className="font-medium truncate">{short(f.customer?.name)}</div>
-                  <div className="text-[13px] text-ink-2 truncate">{f.label}</div>
+                  <div className="text-[13px] text-ink-2 leading-snug line-clamp-2">{f.label}</div>
                 </div>
                 <div className="text-right text-[13px] shrink-0">
                   {f.classification === 'valid' ? <span className="text-ink-3">—</span> : f.conditional || f.classification === 'needs_info' ? <span className="text-blue">Pending</span> : <Money c={f.billingImpactCents} sign className={cx('font-medium', f.billingImpactCents > 0 ? 'text-teal' : 'text-amber')} />}
@@ -91,7 +92,7 @@ export default function Findings({ ctx, id, filter }: { ctx: Ctx; id?: string; f
             ))}
           </Card>
         </div>
-        {sel ? <FindingDetail ctx={ctx} f={sel} next={(() => { const i = list.findIndex((x) => x.id === sel.id); return i < 0 ? undefined : (list[i + 1] ?? list[i - 1])?.id; })()} /> : <div />}
+        {sel ? <FindingDetail key={sel.id} ctx={ctx} f={sel} next={(() => { const i = list.findIndex((x) => x.id === sel.id); return i < 0 ? undefined : (list[i + 1] ?? list[i - 1])?.id; })()} /> : <div />}
       </div>
     </div>
   );
@@ -101,6 +102,9 @@ function FindingDetail({ ctx, f, next }: { ctx: Ctx; f: Finding; next?: string }
   const toast = useToast();
   const { r, decisions, setDecision } = ctx;
   const [note, setNote] = useState('');
+  const [needReason, setNeedReason] = useState(false);
+  const [jeOpen, setJeOpen] = useState(false);
+  const noteRef = useRef<HTMLInputElement>(null);
   const d = decisions[f.id];
   const docs = r.billingDocs.filter((x) => f.billingDocIds.includes(x.id));
   const jes = r.journalEntries.filter((x) => f.jeIds.includes(x.id));
@@ -114,6 +118,8 @@ function FindingDetail({ ctx, f, next }: { ctx: Ctx; f: Finding; next?: string }
     go(next);
   };
   const reject = () => {
+    // a rejection needs a reason on record (audit trail); approval notes stay optional
+    if (!note.trim()) { setNeedReason(true); noteRef.current?.focus(); return; }
     setDecision(f.id, { status: 'rejected', by: reviewerName(), at: new Date().toISOString(), note }); clearTasks();
     toast({ text: <>Rejected <span className="font-medium">{short(f.customer?.name)}</span></>, undo: () => setDecision(f.id, null) });
   };
@@ -155,7 +161,7 @@ function FindingDetail({ ctx, f, next }: { ctx: Ctx; f: Finding; next?: string }
         {(docs.length > 0 || jes.length > 0) && (
           <div className="mt-4 flex flex-wrap gap-2">
             {docs.map((x) => <span key={x.id} className="inline-flex items-center gap-1.5 rounded-full bg-surface-3 px-3 py-1 text-[13px]"><FileText size={13} className="text-ink-3" />{x.type} <span className="font-semibold num">{fmtUSD(x.amountCents)}</span> <span className="text-ink-3">· {r.month.nextLabel}</span></span>)}
-            {jes.map((j) => <span key={j.id} title={`Dr ${j.lines.filter((l) => l.debitCents).map((l) => `${l.account} ${l.accountName}`).join(', ')} / Cr ${j.lines.filter((l) => l.creditCents).map((l) => `${l.account} ${l.accountName}`).join(', ')}`} className="inline-flex items-center gap-1.5 rounded-full bg-accent-wash text-accent-ink px-3 py-1 text-[13px] cursor-help">{j.plain} <span className="font-semibold num">{fmtUSD(j.lines.reduce((s, l) => s + l.debitCents, 0))}</span> <span className="opacity-70">· books</span></span>)}
+            {jes.map((j) => <button key={j.id} onClick={() => { setJeOpen(true); reveal(`je-${f.id}`); }} className="inline-flex items-center gap-1.5 rounded-full bg-accent-wash text-accent-ink px-3 py-1 text-[13px] hover:bg-accent/15">{j.plain} <span className="font-semibold num">{fmtUSD(j.lines.reduce((s, l) => s + l.debitCents, 0))}</span> <span className="opacity-70">· books</span></button>)}
           </div>
         )}
 
@@ -169,9 +175,9 @@ function FindingDetail({ ctx, f, next }: { ctx: Ctx; f: Finding; next?: string }
               </div>
             ) : needsApproval(f) ? (
               <div className="flex items-center gap-2">
-                <Btn kind="primary" onClick={approve}><Check size={15} /> Approve: {f.action.label}</Btn>
+                <Btn kind="primary" onClick={approve} className="whitespace-nowrap shrink-0"><Check size={15} /> Approve: {f.action.label}</Btn>
                 <Btn onClick={reject} className="hover:!text-red hover:!border-red/40 hover:!bg-red-wash"><X size={15} /> Reject</Btn>
-                <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Add a note" className="flex-1 bg-surface-2 rounded-ctl px-3 py-2 text-[13px] outline-none focus:ring-2 focus:ring-accent-line" />
+                <input ref={noteRef} value={note} onChange={(e) => { setNote(e.target.value); if (e.target.value.trim()) setNeedReason(false); }} placeholder={needReason ? 'Reason (required)' : 'Add a note'} aria-invalid={needReason} className={cx('flex-1 w-0 min-w-0 bg-surface-2 rounded-ctl px-3 py-2 text-[13px] outline-none focus:ring-2', needReason ? 'ring-2 ring-red/50 placeholder:text-red' : 'focus:ring-accent-line')} />
               </div>
             ) : (
               <div className="flex items-center gap-3 text-[14px]"><Pill t="blue">Next step</Pill><span className="font-medium">{f.action.label}</span><span className="text-ink-3">· not in totals until resolved</span></div>
@@ -207,9 +213,9 @@ function FindingDetail({ ctx, f, next }: { ctx: Ctx; f: Finding; next?: string }
         <table className="tbl text-[13px]"><tbody>{f.calc.map((x, i) => <tr key={i} className={x.strong ? 'font-semibold' : ''}><td className={x.strong ? '' : 'text-ink-2'}>{x.label}</td><td className="r num whitespace-nowrap">{x.value}</td></tr>)}</tbody></table>
       </Collapse>
       <Collapse title="Evidence" meta={`${f.evidence.length} source${f.evidence.length === 1 ? '' : 's'}`}>
-        {f.evidence.map((e, i) => <Source key={i} s={e.source} label={e.label} />)}
+        {[...f.evidence].sort((a, b) => evRank(a) - evRank(b)).map((e, i) => <Source key={i} s={e.source} label={e.label} />)}
       </Collapse>
-      {jes.length > 0 && <Collapse title="Journal Entries" meta={`${jes.length} this period`}>{jes.map((j) => <JETable key={j.id} j={j} />)}</Collapse>}
+      {jes.length > 0 && <Collapse id={`je-${f.id}`} open={jeOpen} onToggle={setJeOpen} title="Journal Entries" meta={`${jes.length} this period`}>{jes.map((j) => <JETable key={j.id} j={j} />)}</Collapse>}
       {fus.length > 0 && <Collapse title="Follow-Ups" meta={`${fus.length} for ${r.month.nextLabel}`}><ul className="text-[13px] space-y-1.5">{fus.map((x) => <li key={x.id}><span className="font-medium">{x.title}</span> — <span className="text-ink-2">{x.detail}</span>{x.amountCents ? <> (<Money c={x.amountCents} />)</> : null}</li>)}</ul></Collapse>}
       </CollapseGroup>
     </div>

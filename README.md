@@ -18,12 +18,14 @@ npm test           # engine vs. independent recalculation, to the cent
 
 To review another month: **Run a review → Choose folder…** (or drag the folder in). Everything runs in the browser; files are never uploaded. A folder without `review_inputs/` also runs: the month and cutoff are pre-filled from `usage_batch_controls.csv` for you to confirm, and any credit note is held as unapproved until approvals are recorded.
 
+To start the demo over: **Run a review → Reset demo** (click twice). It reloads the supplied October package and clears the approvals, task check-offs and contract-term confirmations saved in this browser; data and calculations are unchanged.
+
 ## What Priya gets
 
 | Question | Where |
 |---|---|
 | 1. What should we have billed for October service, and how does it compare? | **Customers** — every customer, platform and usage separate, plus October revenue as a separate check |
-| 2. Which differences need a billing correction, an October adjustment, or more investigation? | **Overview** (work grouped by action, approve-all) · **Findings** (needs action / approved / explained, each with one suggested action, facts, evidence) · **Close & Entries** (under/overbilling, proposed JEs, billing documents, plan updates) |
+| 2. Which differences need a billing correction, an October adjustment, or more investigation? | **Overview** (work grouped by action, approve-all) · **Findings** (needs action / approved / explained, each with one suggested action, facts, evidence) · **Close & Entries** (under/overbilling, proposed JEs, billing documents, plan updates; the NetSuite JE file contains approved entries only, and the workpaper lists every entry with its status, approver and time) |
 | Can I trust the data? | **Data & Controls** — exceptions linked to the finding that resolves them; **Data Sources** shows every NetSuite, Stripe, Salesforce, usage and contract file with row counts and tie-outs. Replace any file and the review reruns (today these are exports; in production each becomes a scheduled API pull running the same checks) |
 | 3. How do we catch this next month? | **Next month** — the checks that run every month, carry-forward items to confirm in the next billing run, preventive process changes |
 

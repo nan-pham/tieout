@@ -5,7 +5,7 @@ import { type Approval, type Loaded, type Message, loadPackage } from './load';
 import type { PackageInput, ReviewConfig, Row, SourceRef } from './types';
 import {
   addDays, addMonths, centsDecimalToMicros, chargeCents, daysBetween, dayNum, dollarsToCents, isoFromDayNum,
-  monthLabel, overlapDays, roundHalfUpDiv, ts,
+  fmtDate, monthLabel, overlapDays, roundHalfUpDiv, ts,
 } from './util';
 
 export const ACCT = { AR: '1100', UNBILLED: '1150', CONTRACT_ASSET: '1160', DEFERRED: '2200', PLATFORM_REV: '4000', USAGE_REV: '4010' } as const;
@@ -368,7 +368,7 @@ export function runCore(pkg: PackageInput): ReviewCore {
     const revenueCalc: RevenueCalc = {
       components, expectedCents: revExpected, bookedCents: revBooked, adjCents: revExpected - revBooked,
       plan: planRow ? { planId: planRow['Revenue Plan ID'], elementId: planRow['Revenue Element ID'], sourceDoc: planRow['Source Document ID'], planned: dollarsToCents(planRow['Planned Amount']), recognized: dollarsToCents(planRow['Recognized Amount']), journal: planRow['Journal Internal ID'], updatedAt: planRow['Plan Updated At'] } : null,
-      planNeedsUpdate: planAmend ? { reason: `Plan last updated ${planRow?.['Plan Updated At'].slice(0, 10) ?? 'never'}, before ${planAmend.doc.documentId.value} was signed; add the upgrade increment as a separate element and keep the original base schedule`, amendment: planAmend.doc.documentId.value } : null,
+      planNeedsUpdate: planAmend ? { reason: `Plan last updated ${planRow?.['Plan Updated At'] ? fmtDate(planRow['Plan Updated At']) : 'never'}, before ${planAmend.doc.documentId.value} was signed; add the upgrade increment as a separate element and keep the original base schedule`, amendment: planAmend.doc.documentId.value } : null,
     };
 
     // ---------------- contract asset (customer level: net 2200 + 1160 after corrections)

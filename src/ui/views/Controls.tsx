@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowRight, CheckCircle2 } from 'lucide-react';
+import { ArrowRight, Check, CheckCircle2, X } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { ReviewResult } from '../../engine';
 import { fmtDate, fmtInt } from '../../engine/util';
@@ -33,15 +33,13 @@ export default function Controls({ ctx }: { ctx: Ctx }) {
               {r.controls.filter((c) => c.area === a).map((c) => (
                 <button key={c.id} title={`${c.id} · ${c.name} — ${statusLabel[c.status]}`} aria-label={`${c.id} ${c.name}: ${statusLabel[c.status]}`}
                   onClick={() => { if (c.status === 'fail' || c.status === 'warn') reveal(`ctl-${c.id}`); else { setPassOpen(true); reveal('passing'); } }}
-                  className={cx('w-[18px] h-[18px] rounded-[4px] transition-transform hover:scale-110', c.status === 'fail' ? 'bg-red' : c.status === 'warn' ? 'bg-amber' : 'bg-green/80')} />
+                  className={cx('w-5 h-5 rounded-[5px] grid place-items-center transition-transform hover:scale-110', tileCls(c.status))}><TileGlyph s={c.status} /></button>
               ))}
             </div>
           </div>
         ))}
         <div className="ml-auto flex items-center gap-3 text-[12px] text-ink-3 self-center">
-          <span className="flex items-center gap-1.5"><i className="w-2.5 h-2.5 rounded-[3px] bg-green/80" />Pass</span>
-          <span className="flex items-center gap-1.5"><i className="w-2.5 h-2.5 rounded-[3px] bg-amber" />Review</span>
-          <span className="flex items-center gap-1.5"><i className="w-2.5 h-2.5 rounded-[3px] bg-red" />Exception</span>
+          {(['pass', 'warn', 'fail'] as const).map((st) => <span key={st} className="flex items-center gap-1.5"><i className={cx('w-4 h-4 rounded-[4px] grid place-items-center not-italic', tileCls(st))}><TileGlyph s={st} small /></i>{statusLabel[st]}</span>)}
         </div>
       </div>
 
@@ -52,18 +50,20 @@ export default function Controls({ ctx }: { ctx: Ctx }) {
             return (
               <div key={c.id} id={`ctl-${c.id}`} className="px-5 py-4 border-t border-line scroll-mt-16">
                 <div className="flex items-start gap-3">
-                  <span className={cx('w-2 h-2 rounded-full mt-[7px] shrink-0', c.status === 'fail' ? 'bg-red' : 'bg-amber')} />
+                  <span className={cx('w-2 h-2 rounded-full mt-[7px] shrink-0', c.status === 'fail' ? 'bg-red' : 'bg-warning')} />
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2"><span className="font-medium text-[14px]">{v.title}</span><Pill t={statusTone[c.status]}>{statusLabel[c.status]}</Pill><span className="ml-auto text-[12px] text-ink-3" title={c.name}>{c.id}</span></div>
                     <div className="text-[13px] text-ink-2 mt-1">{v.summary}</div>
                     {v.rows.length > 0 && (
                       <div className="mt-2.5 rounded-ctl border border-line divide-y divide-line">
-                        {v.rows.map((row, k) => (
-                          <div key={k} className="grid grid-cols-[minmax(0,1fr)_auto] gap-4 items-center px-3 py-2 text-[13px]">
-                            <div className="min-w-0"><span className="font-medium">{row.who}</span>{row.what && <span className="text-ink-2"> · {row.what}</span>}</div>
-                            {row.to ? <a href={`#${row.to}`} className="inline-flex items-center gap-1 text-accent hover:underline whitespace-nowrap text-[13px]">{row.link}<ArrowRight size={13} /></a> : <span className="text-[12px] text-ink-3 whitespace-nowrap">{row.link}</span>}
+                        {v.rows.map((row, k) => { const aligned = v.rows.some((x) => x.ref !== undefined || x.what !== undefined); return (
+                          <div key={k} className={cx('grid gap-4 items-center px-3 py-2 text-[13px]', aligned ? 'grid-cols-[minmax(0,12rem)_minmax(0,9.5rem)_minmax(8rem,1fr)_auto]' : 'grid-cols-[minmax(0,1fr)_auto]')}>
+                            {aligned
+                              ? <><div className="min-w-0 font-medium truncate">{row.who}</div><div className="min-w-0 truncate">{row.ref ?? <span className="text-ink-3">—</span>}</div><div className="min-w-0 text-ink-2">{row.what}</div></>
+                              : <div className="min-w-0"><span className="font-medium">{row.who}</span></div>}
+                            {row.to ? <a href={`#${row.to}`} title={row.link} className="inline-flex items-center gap-1 text-accent hover:underline whitespace-nowrap text-[13px]">{(() => { const m = /^(F-\d+)\s+(.*)$/.exec(row.link); return m ? <>{m[1]}<span className="hidden xl:inline"> {m[2]}</span></> : row.link; })()}<ArrowRight size={13} /></a> : <span className="text-[12px] text-ink-3 whitespace-nowrap">{row.link}</span>}
                           </div>
-                        ))}
+                        ); })}
                       </div>
                     )}
                     {v.note && <div className="text-[12px] text-ink-3 mt-2">{v.note}</div>}
@@ -126,7 +126,8 @@ export default function Controls({ ctx }: { ctx: Ctx }) {
   );
 }
 
-type Row = { who: ReactNode; what?: ReactNode; link: string; to?: string };
+/** who · ref (document or record id) · what (detail) · link — laid out in aligned columns when a group has refs or details */
+type Row = { who: ReactNode; ref?: ReactNode; what?: ReactNode; link: string; to?: string };
 type Ctl = ReviewResult['controls'][number];
 
 /** Plain-language view of an exception, with each item linked to the finding (or customer) that resolves it. */
@@ -137,17 +138,18 @@ function explain(c: Ctl, r: ReviewResult): { title: string; summary: ReactNode; 
   if (c.id === 'CON-2') {
     const rows = r.customers.flatMap((cu) => cu.amendments.filter((a) => !a.loadedToBilling).map((a) => ({
       who: short(cu.name),
-      what: <><DocLink file={a.doc.file} id={a.doc.documentId.value} /> <span className="text-ink-3">effective {fmtDate(a.doc.effectiveFrom.value)}</span></>,
+      ref: <DocLink file={a.doc.file} id={a.doc.documentId.value} />,
+      what: `Effective ${fmtDate(a.doc.effectiveFrom.value)}`,
       ...toFinding(fnd(cu.nsId, (f) => f.classification !== 'valid')),
     })));
     return { title: 'Signed amendments not loaded into billing', summary: `${rows.length} signed amendment${rows.length === 1 ? ' was' : 's were'} never loaded into Stripe, so this period's invoices used the old terms.`, rows };
   }
   if (c.id === 'CUS-2') {
     const f6 = fnd(undefined, (f) => !f.customer && f.classification === 'needs_info');
-    const rows: Row[] = r.unverified.map((w) => ({ who: 'Unverified workspace', what: <><span className="text-ink-3">{w.productAccountId}</span> · {fmtInt(w.units)} runs held out of totals</>, ...toFinding(f6) }));
+    const rows: Row[] = r.unverified.map((w) => ({ who: 'Unverified workspace', ref: <span className="mono text-[12px] text-ink-2">{w.productAccountId}</span>, what: `${fmtInt(w.units)} runs held out of totals`, ...toFinding(f6) }));
     const noAcct = r.customers.filter((cu) => cu.productAccounts.length === 0);
-    rows.push(...noAcct.map((cu) => ({ who: short(cu.name), what: 'no verified product account — usage not determinable (reported separately, not matched to any workspace)', ...toFinding(fnd(cu.nsId, (f) => f.classification === 'needs_info')) })));
-    rows.push(...r.usageValidation.outsideMappingWindow.map((x) => ({ who: x.product_account_id, what: `${fmtInt(Number(x.units))} runs on ${fmtDate(x.service_date)} fall outside every mapping window — not attributed`, link: 'See Data Sources' })));
+    rows.push(...noAcct.map((cu) => ({ who: short(cu.name), what: 'No verified product account — usage not determinable', ...toFinding(fnd(cu.nsId, (f) => f.classification === 'needs_info')) })));
+    rows.push(...r.usageValidation.outsideMappingWindow.map((x) => ({ who: 'Mapped workspace', ref: <span className="mono text-[12px] text-ink-2">{x.product_account_id}</span>, what: `${fmtInt(Number(x.units))} runs on ${fmtDate(x.service_date)} outside every mapping window — not attributed`, link: 'See Data Sources' })));
     const multi = r.customers.filter((cu) => cu.productAccounts.length > 1);
     return {
       title: 'Workspaces and customers not verified to each other',
@@ -159,7 +161,8 @@ function explain(c: Ctl, r: ReviewResult): { title: string; summary: ReactNode; 
   if (c.id === 'USG-3') {
     const rows = r.customers.flatMap((cu) => cu.usage.lateRecords.map((x) => ({
       who: short(cu.name),
-      what: <>{fmtInt(x.units)} runs for {fmtDate(x.service_date)} arrived {fmtDate(x.ingested_at.slice(0, 10))}, after the usage invoice</>,
+      ref: <span className="mono text-[12px] text-ink-2">{x.record_id}</span>,
+      what: `${fmtInt(x.units)} runs for ${fmtDate(x.service_date)} arrived ${fmtDate(x.ingested_at.slice(0, 10))}, after the usage invoice`,
       ...toFinding(fnd(cu.nsId, (f) => f.classification !== 'valid')),
     })));
     const cut = r.usageValidation.afterCutoff.length;
@@ -167,8 +170,19 @@ function explain(c: Ctl, r: ReviewResult): { title: string; summary: ReactNode; 
   }
   if (c.id === 'PKG-2') {
     const exp = r.config.expectedRowCounts ?? {};
-    const rows = Object.entries(exp).filter(([f, n]) => (r.loaded.physicalRows[f] ?? 0) !== n).map(([f, n]) => ({ who: f, what: `${fmtInt(r.loaded.physicalRows[f] ?? 0)} rows received, ${fmtInt(n)} expected`, link: 'See Data Sources' }));
+    const rows = Object.entries(exp).filter(([f, n]) => (r.loaded.physicalRows[f] ?? 0) !== n).map(([f, n]) => ({ who: f, ref: `${fmtInt(r.loaded.physicalRows[f] ?? 0)} rows`, what: `${fmtInt(n)} expected`, link: 'See Data Sources' }));
     return { title: 'Files incomplete or changed', summary: `${rows.length} file${rows.length === 1 ? ' has' : 's have'} a different row count than the source system reported. Findings that depend on ${rows.length === 1 ? 'it' : 'them'} may be incomplete.`, rows };
   }
   return { title: c.name, summary: c.detail, rows: (c.items ?? []).filter((i) => !i.endsWith(' ✓')).map((i) => ({ who: i, link: '' })) };
+}
+
+/** Status tiles: quiet passes, loud problems. Each tile carries a glyph, so status never rests on colour alone. */
+function tileCls(s: string) {
+  return s === 'fail' ? 'bg-red' : s === 'warn' ? 'bg-warning' : 'bg-green-wash ring-1 ring-inset ring-green-line';
+}
+function TileGlyph({ s, small }: { s: string; small?: boolean }) {
+  const z = small ? 10 : 12;
+  if (s === 'fail') return <X size={z} strokeWidth={3} className="text-white" aria-hidden />;
+  if (s === 'warn') return <span aria-hidden className={cx('font-bold leading-none text-[#0b0b0b]', small ? 'text-[10px]' : 'text-[12px]')}>!</span>;
+  return <Check size={small ? 9 : 11} strokeWidth={3} className="text-green" aria-hidden />;
 }
