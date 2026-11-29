@@ -235,7 +235,7 @@ export function PdfLink({ file, refId, children, className, plain, title }: { fi
   const urls = useContext(FileUrls);
   const href = pdfHref(urls, file, refId);
   if (!href) return plain ? <span className={className}>{children}</span> : null;
-  if (plain) return <a href={href} target="_blank" rel="noreferrer" title={title} onClick={(e) => e.stopPropagation()} className={cx('hover:text-accent hover:underline underline-offset-2', className)}>{children}</a>;
+  if (plain) return <a href={href} target="_blank" rel="noreferrer" title={title} onClick={(e) => e.stopPropagation()} className={cx('text-accent hover:underline underline-offset-2', className)}>{children}</a>;
   return <a href={href} target="_blank" rel="noreferrer" title={title} onClick={(e) => e.stopPropagation()} className={cx('inline-flex items-center gap-1 text-accent hover:underline text-[12px] whitespace-nowrap', className)}><ExternalLink size={12} />{children ?? 'Open PDF'}</a>;
 }
 

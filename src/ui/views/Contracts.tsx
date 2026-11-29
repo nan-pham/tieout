@@ -105,7 +105,7 @@ function TermRow({ label, value, s }: { label: string; value: ReactNode; s: Sour
     <div className="grid grid-cols-[120px_minmax(0,1fr)_auto] gap-3 items-baseline py-1.5 border-b border-line last:border-0 text-[13px]">
       <div className="text-ink-2">{label}</div>
       <div className="min-w-0">{value}</div>
-      <PdfLink file={s.file} refId={s.ref} plain title={s.text ? `“${s.text}”` : 'Open the signed PDF'} className="text-[12px] text-ink-3 whitespace-nowrap">{fmtRef(s.ref)}</PdfLink>
+      <PdfLink file={s.file} refId={s.ref} plain title={s.text ? `“${s.text}”` : 'Open the signed PDF'} className="text-[12px] whitespace-nowrap">{fmtRef(s.ref)}</PdfLink>
     </div>
   );
 }
