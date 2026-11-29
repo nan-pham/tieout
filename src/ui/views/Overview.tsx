@@ -5,7 +5,7 @@ import { fmtInt, fmtUSD } from '../../engine/util';
 import { Avatar, Btn, Money, Pill, cx, largestFirst, useToast } from '../kit';
 import { needsApproval } from './Findings';
 import { reviewerName } from '../decisions';
-import { exportWorkpaper } from '../export';
+import { downloadJECsv, exportWorkpaper } from '../export';
 
 const short = (n?: string) => (n ?? 'Unverified workspace').replace(/, Inc\.$/, '');
 
@@ -134,6 +134,7 @@ export default function Overview({ ctx }: { ctx: Ctx }) {
           <CheckCircle2 size={26} className="text-green shrink-0" />
           <div className="flex-1"><div className="font-semibold text-[16px]">All caught up</div><div className="text-[14px] text-ink-2">{rejectedN ? `Every correction is decided: ${approvedN} approved, ${rejectedN} rejected (kept out of the NetSuite file).` : 'Every correction is approved.'} Export the workpaper, the entries and the report to circulate.</div></div>
           <Btn onClick={() => { window.location.hash = '/report'; }}><FileText size={15} /> Findings Report</Btn>
+          {(() => { const n = r.journalEntries.filter((j) => ctx.decisions[j.findingId]?.status === 'approved').length; return <Btn disabled={!n} onClick={() => downloadJECsv(r, ctx.decisions)} title="NetSuite import file: approved entries only"><Download size={15} /> Export {n || ''} Approved Entr{n === 1 ? 'y' : 'ies'}</Btn>; })()}
           <Btn kind="primary" onClick={() => { exportWorkpaper(ctx); setDecision('export:workpaper', { status: 'confirmed', by: reviewerName(), at: new Date().toISOString() }); }}><Download size={15} /> Export Workpaper</Btn>
         </div>
       ) : null}
