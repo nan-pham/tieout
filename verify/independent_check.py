@@ -1,14 +1,20 @@
 #!/usr/bin/env python3
 """
-Independent recalculation for the RelayCloud October 2026 billing review.
+Independent recalculation for the RelayCloud monthly billing review (any review month).
 
 Written separately from the TypeScript engine (different language, different code path,
 plain csv + Decimal, contract PDFs read with `pdftotext -layout`). Its output,
-verify/expected.json, is committed to the repo; `npm test` fails if the app's engine
-disagrees with it by even one cent.
+public/verify/expected.json (October 2026), is committed to the repo; `npm test` fails if the
+app's engine disagrees with it by even one cent.
+
+The review month and close cutoff come from <package_folder>/review_inputs/review_config.json,
+or from --month / --cutoff (which take precedence).
 
 Run (developer only; judges and accountants never need Python):
-    python3 verify/independent_check.py <package_folder> > verify/expected.json
+    python3 verify/independent_check.py <package_folder> > public/verify/expected.json
+    python3 verify/independent_check.py <november_folder> > public/verify/expected-2026-11.json
+The app looks for public/verify/expected-<YYYY-MM>.json for the month it is reviewing, then
+expected.json, and shows "ties out" only when every value agrees.
 """
 import csv, json, re, subprocess, sys
 from collections import defaultdict
@@ -16,9 +22,25 @@ from datetime import date, datetime, timedelta
 from decimal import Decimal, ROUND_HALF_UP
 from pathlib import Path
 
-PKG = Path(sys.argv[1])
-M_START, M_END = date(2026, 10, 1), date(2026, 11, 1)      # review month [start, end)
-CUTOFF = datetime.fromisoformat("2026-11-11T18:00:00-07:00")
+import argparse
+
+ap = argparse.ArgumentParser(description="Independent recalculation of one review month.")
+ap.add_argument("package", help="package folder (same layout as the contestant files)")
+ap.add_argument("--month", help="review month YYYY-MM (default: review_inputs/review_config.json)")
+ap.add_argument("--cutoff", help="close cutoff, ISO with offset (default: review_inputs/review_config.json)")
+args = ap.parse_args()
+PKG = Path(args.package)
+_cfg_path = PKG / "review_inputs" / "review_config.json"
+_cfg = json.loads(_cfg_path.read_text(encoding="utf-8")) if _cfg_path.exists() else {}
+REVIEW_MONTH = args.month or _cfg.get("reviewMonth")
+_cutoff = args.cutoff or _cfg.get("closeCutoff")
+if not REVIEW_MONTH or not _cutoff:
+    sys.exit("review month and close cutoff are required: add review_inputs/review_config.json or pass --month and --cutoff")
+_y, _m = (int(x) for x in REVIEW_MONTH.split("-"))
+M_START = date(_y, _m, 1)                                    # review month [start, end)
+M_END = date(_y + (_m == 12), _m % 12 + 1, 1)
+GL_PERIOD = M_START.strftime("%b %Y")                        # NetSuite posting period label, e.g. "Oct 2026"
+CUTOFF = datetime.fromisoformat(_cutoff)
 DAYS_IN_YEAR = 365
 
 
@@ -87,7 +109,9 @@ sf = rd("salesforce_accounts.csv")
 by_sf = {a["AccountId"]: a for a in sf}
 contract_by_sf = {o["sf"]: (cid, o) for cid, o in orders.items()}
 mapping = rd("product_account_mapping.csv")
-pa_owner = {m["product_account_id"]: m["salesforce_account_id"] for m in mapping if m["salesforce_account_id"]}
+# mapping rows are date intervals: effective_to is exclusive, blank = no known end
+windows = [(m["product_account_id"], m["salesforce_account_id"], d(m["effective_from"]),
+            d(m["effective_to"]) if m["effective_to"] else None) for m in mapping]
 unverified = [m["product_account_id"] for m in mapping if not m["salesforce_account_id"]]
 
 # ---------------------------------------------------------------- usage
@@ -116,8 +140,16 @@ for b in rd("usage_batch_controls.csv"):
         batch_mismatch += 1
 
 
-def month_units(pas, start, end):
-    return sum(int(r["units"]) for r in usage if r["product_account_id"] in pas and start <= d(r["service_date"]) < end)
+def owned_units(owner, start, end, pa=None):
+    """Units attributed to an owner ("" = unverified) by each record's own service date and the mapping window."""
+    total = 0
+    for r in usage:
+        day = d(r["service_date"])
+        if not (start <= day < end) or (pa and r["product_account_id"] != pa):
+            continue
+        if any(p == r["product_account_id"] and o == owner and f <= day and (t is None or day < t) for p, o, f, t in windows):
+            total += int(r["units"])
+    return total
 
 
 def allowance_for_month(cid, o, start, end):
@@ -157,7 +189,7 @@ ob = {(o["Customer Internal ID"], o["Account Number"]): dollars_str_to_cents(o["
       for o in rd("netsuite_opening_balances.csv")}
 
 
-def gl_sum(ns, acct, period="Oct 2026", memo=None, ttype=None):
+def gl_sum(ns, acct, period=GL_PERIOD, memo=None, ttype=None):
     return sum(g["net"] for g in gl if g["Customer Internal ID"] == ns and g["Account Number"] == acct
                and g["Posting Period"] == period and (memo is None or memo in g["Memo"]) and (ttype is None or g["Transaction Type"] == ttype))
 
@@ -169,24 +201,27 @@ def recog(annual: Decimal, days: int) -> int:
 # ---------------------------------------------------------------- per customer
 out_customers = {}
 tot = defaultdict(int)
+for _k in ("underbilled_cents", "overbilled_cents", "usage_revenue_adj_cents", "platform_revenue_adj_cents", "contract_asset_reclass_cents"):
+    tot[_k] = 0   # always reported, even when nothing is under/overbilled
 jes = []
 for a in sf:
     ns, stripe = a["NetSuiteCustomerInternalId__c"], a["StripeCustomerId__c"]
     cid, o = contract_by_sf[a["AccountId"]]
     am = amends.get(cid)
-    pas = {p for p, s in pa_owner.items() if s == a["AccountId"]}
+    # verified product accounts whose mapping window overlaps the month
+    pas = {p for p, o, f, t in windows if o == a["AccountId"] and f < M_END and (t is None or t > M_START)}
 
     # usage
-    units = month_units(pas, M_START, M_END)
+    units = owned_units(a["AccountId"], M_START, M_END)
     allow = allowance_for_month(cid, o, M_START, M_END)
     billable = max(0, units - allow)
     expected = cents(Decimal(billable) * o["rate"])
     approved = sum(dollars_str_to_cents(x["amount_usd"]) for x in approvals
                    if x["netsuite_customer_id"] == ns and x["status"] == "approved" and x["component"] == "usage"
-                   and x["service_month"] == "2026-10")
+                   and x["service_month"] == REVIEW_MONTH)
     expected_net = expected - approved
     ulines = [l for l in lines if l["inv"]["customer_id"] == stripe and l["product_id"] == "prod_workflow_run"
-              and d(l["period_start"]) == M_START]
+              and M_START <= d(l["period_start"]) < M_END]
     billed = sum(int(l["amount"]) - int(l["discount_amount"] or 0) for l in ulines)
     credited = sum(int(x["amount"]) for x in cnl if cn[x["credit_note_id"]]["status"] == "issued"
                    and x["invoice_line_item_id"] in {l["id"] for l in ulines}
@@ -194,7 +229,9 @@ for a in sf:
     actual_net = billed - credited
     accrual = -gl_sum(ns, "4010")
     usage_billing_diff = expected_net - actual_net         # + = underbilled
-    usage_rev_adj = expected_net - accrual                 # + = increase Oct usage revenue
+    usage_rev_adj = expected_net - accrual                 # + = increase review-month usage revenue
+    if not pas:   # no verified product account: usage is unknown, not zero -> no supported correction
+        usage_billing_diff = usage_rev_adj = 0
 
     # platform billing: expected invoices whose period overlaps the month, issued by cutoff
     exp_inv = []
@@ -207,7 +244,9 @@ for a in sf:
             amt = o["fee"]
             if am and "monthly_invoice" in am:
                 mi = am["monthly_invoice"]
-                from_d = datetime.strptime(f"{mi[1]} {mi[2]} {k.year}", "%b %d %Y").date()
+                from_d = datetime.strptime(f"{mi[1]} {mi[2]} {am['effective'].year}", "%b %d %Y").date()
+                if from_d < am["effective"]:
+                    from_d = from_d.replace(year=from_d.year + 1)
                 if k >= from_d:
                     amt = mi[0]
             if nxt > M_START:
@@ -220,8 +259,11 @@ for a in sf:
                   if d(l["period_start"]) == ps and d(l["period_end"]) == pe)
         inv_cmp.append(dict(period_start=ps.isoformat(), period_end=pe.isoformat(), expected_cents=amt, actual_cents=act))
     extra_charges = 0
-    if am and "catchup" in am and am["catchup"][0] == "October":
-        extra_charges = cents(am["catchup"][1])
+    if am and "catchup" in am:
+        cm = datetime.strptime(am["catchup"][0], "%B").month
+        cy = am["effective"].year + (cm < am["effective"].month)
+        if (cy, cm) == (M_START.year, M_START.month):
+            extra_charges = cents(am["catchup"][1])
     plat_billing_diff = sum(x["expected_cents"] - x["actual_cents"] for x in inv_cmp) + extra_charges
 
     # platform revenue (days/365), base + upgrade increment
@@ -243,7 +285,7 @@ for a in sf:
     booked_1160 = ob.get((ns, "1160"), 0) + gl_sum(ns, "1160")
     reclass = req_1160 - booked_1160
 
-    # proposed October JE lines
+    # proposed review-month JE lines
     je = []
     if usage_rev_adj > 0:
         je += [("1150", usage_rev_adj, 0), ("4010", 0, usage_rev_adj)]
@@ -281,7 +323,7 @@ for a in sf:
 # ---------------------------------------------------------------- unverified usage scenarios
 uv = {}
 for pa in unverified:
-    units = month_units({pa}, M_START, M_END)
+    units = owned_units("", M_START, M_END, pa)
     scen = {}
     for a in sf:
         ns = a["NetSuiteCustomerInternalId__c"]
@@ -293,7 +335,7 @@ for pa in unverified:
                   scenario_by_customer_cents=scen)
 
 print(json.dumps(dict(
-    period="2026-10",
+    period=REVIEW_MONTH,
     usage_controls=dict(raw_rows=len(raw), unique_records=len(seen), duplicates_excluded=dupes, batch_mismatches=batch_mismatch),
     customers=out_customers,
     unverified=uv,

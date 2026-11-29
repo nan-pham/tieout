@@ -1,8 +1,11 @@
 {
-  "name": "billing-battle-review",
+  "name": "tieout",
   "private": true,
   "version": "1.0.0",
   "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  },
   "scripts": {
     "dev": "vite",
     "build": "tsc -p . && vite build",

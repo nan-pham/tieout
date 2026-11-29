@@ -82,6 +82,8 @@ export interface Amendment {
   annualPlatformCents?: Term<{ from: number; to: number }>;
   monthlyInvoice?: Term<{ fromCents: number; toCents: number; fromDate: string }>;
   catchUp?: Term<{ serviceMonth: string; cents: number; label: string }>;
+  /** changed terms the review does not apply (not one of the recognised terms above) — surfaced by control CON-3 */
+  unapplied: AmendmentChange[];
   clauses: Term<string>[];
 }
 
@@ -155,21 +157,23 @@ export function parseAmendment(file: string, pdf: PdfText): Amendment {
     effectiveFrom: r.t(effIso, scopeLine),
     termEndInclusive: r.t(parseLongDate(termEnd), scopeLine),
     changes,
+    unapplied: [],
     clauses: [],
   };
   const unchanged = (s: string) => /unchanged/i.test(s);
   for (const ch of changes) {
     const term = { source: ch.source } as const;
-    if (/included workflow runs/i.test(ch.term) && !unchanged(ch.amended)) {
+    let applied = unchanged(ch.amended); // an unchanged term needs nothing applied
+    if (applied) { /* nothing to apply */ } else if (/included workflow runs/i.test(ch.term)) {
       const n = (s: string) => Number(/([\d,]+)/.exec(s)![1].replace(/,/g, ''));
-      a.includedRuns = { ...term, value: { from: n(ch.previous), to: n(ch.amended) } };
-    } else if (/overage rate/i.test(ch.term) && !unchanged(ch.amended)) {
+      a.includedRuns = { ...term, value: { from: n(ch.previous), to: n(ch.amended) } }; applied = true;
+    } else if (/overage rate/i.test(ch.term)) {
       const n = (s: string) => dollarsToMicros(/\$([\d.]+)/.exec(s)![1]);
-      a.overageRateMicros = { ...term, value: { from: n(ch.previous), to: n(ch.amended) } };
-    } else if (/annual platform rate|platform fee/i.test(ch.term) && !unchanged(ch.amended)) {
+      a.overageRateMicros = { ...term, value: { from: n(ch.previous), to: n(ch.amended) } }; applied = true;
+    } else if (/annual platform rate|platform fee/i.test(ch.term)) {
       const n = (s: string) => dollarsToCents(/\$([\d,.]+)/.exec(s)![1]);
-      a.annualPlatformCents = { ...term, value: { from: n(ch.previous), to: n(ch.amended) } };
-    } else if (/monthly platform invoice/i.test(ch.term) && !unchanged(ch.amended)) {
+      a.annualPlatformCents = { ...term, value: { from: n(ch.previous), to: n(ch.amended) } }; applied = true;
+    } else if (/monthly platform invoice/i.test(ch.term)) {
       const m = /\$([\d,.]+)\s+from\s+([A-Za-z]+)\s+(\d{1,2})/.exec(ch.amended);
       if (m) {
         // first occurrence of that month/day on or after the effective date
@@ -177,7 +181,7 @@ export function parseAmendment(file: string, pdf: PdfText): Amendment {
         let y = Number(effIso.slice(0, 4));
         let iso = `${y}-${String(mi + 1).padStart(2, '0')}-${m[3].padStart(2, '0')}`;
         if (iso < effIso) iso = `${++y}-${iso.slice(5)}`;
-        a.monthlyInvoice = { ...term, value: { fromCents: dollarsToCents(/\$([\d,.]+)/.exec(ch.previous)![1]), toCents: dollarsToCents(m[1]), fromDate: iso } };
+        a.monthlyInvoice = { ...term, value: { fromCents: dollarsToCents(/\$([\d,.]+)/.exec(ch.previous)![1]), toCents: dollarsToCents(m[1]), fromDate: iso } }; applied = true;
       }
     } else if (/catch-up/i.test(ch.term)) {
       const m = /\$([\d,.]+)/.exec(ch.amended);
@@ -186,9 +190,10 @@ export function parseAmendment(file: string, pdf: PdfText): Amendment {
         const mi = monthIndex(mon[1]);
         let y = Number(effIso.slice(0, 4));
         if (mi + 1 < Number(effIso.slice(5, 7))) y++;
-        a.catchUp = { ...term, value: { serviceMonth: `${y}-${String(mi + 1).padStart(2, '0')}`, cents: dollarsToCents(m[1]), label: ch.term } };
+        a.catchUp = { ...term, value: { serviceMonth: `${y}-${String(mi + 1).padStart(2, '0')}`, cents: dollarsToCents(m[1]), label: ch.term } }; applied = true;
       }
     }
+    if (!applied) a.unapplied.push(ch);
   }
   // section 04 clauses (verbatim, for reviewer context)
   const end = r.find(/^\s*05\s{2,}ACCEPTANCE/, stop.i) ?? { i: r.lines.length };

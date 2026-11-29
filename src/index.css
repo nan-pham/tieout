@@ -1,48 +1,63 @@
 @import "tailwindcss";
-@import url('https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap');
 
-/* Design tokens carried over from Manifest (Cup 1) — finance-grade restraint. */
+/* Calm, neutral, modern: one accent, color only where it carries meaning. */
 @theme {
-  --color-ink: #1A1623;
-  --color-ink-2: #595569;
-  --color-ink-3: #8B8798;
-  --color-line: #E6E4EC;
-  --color-line-2: #D7D4E0;
+  --color-ink: #1C1B19;
+  --color-ink-2: #5B5A55;
+  --color-ink-3: #94938D;
+  --color-line: #EDECE8;
+  --color-line-2: #E2E0DA;
   --color-surface: #FFFFFF;
-  --color-surface-2: #F7F6FA;
-  --color-surface-3: #F0EEF6;
+  --color-surface-2: #FAF9F7;
+  --color-surface-3: #F2F1ED;
   --color-accent: #5538D9;
-  --color-accent-ink: #3A2596;
-  --color-accent-wash: #EEEBFB;
-  --color-accent-line: #D9D2F6;
-  --color-green: #1E7A4D;
-  --color-green-wash: #E4F3EA;
-  --color-green-line: #BFE3CD;
-  --color-amber: #8A5A00;
-  --color-amber-wash: #FBF0D6;
-  --color-amber-line: #ECD49A;
-  --color-red: #B42318;
-  --color-red-wash: #FBE9E7;
-  --color-red-line: #F2C5BF;
-  --color-blue: #1F5FAD;
-  --color-blue-wash: #E7F0FB;
-  --color-blue-line: #C3D8F2;
-  --radius-chip: 3px;
-  --radius-ctl: 6px;
-  --radius-card: 10px;
-  --shadow-sh1: 0 1px 1px rgba(20, 16, 30, 0.04), 0 1px 2px rgba(20, 16, 30, 0.06);
-  --font-ui: "Hanken Grotesk", "Helvetica Neue", Helvetica, Arial, sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  --color-accent-ink: #4227B5;
+  --color-accent-wash: #F1EEFD;
+  --color-accent-line: #DDD5FA;
+  --color-green: #16794A;
+  --color-green-wash: #EBF7F0;
+  --color-green-line: #CDEBD9;
+  --color-amber: #9A6200;
+  --color-amber-wash: #FCF4E2;
+  --color-amber-line: #F2DFB2;
+  --color-red: #C0362C;
+  --color-red-wash: #FDEEEC;
+  --color-red-line: #F6CFCA;
+  --color-teal: #0E7C6B;
+  --color-teal-wash: #E5F4F0;
+  --color-blue: #2563C9;
+  --color-blue-wash: #EDF3FD;
+  --color-blue-line: #CFDDF7;
+  --radius-chip: 6px;
+  --radius-ctl: 10px;
+  --radius-card: 16px;
+  --shadow-sh1: 0 0 0 1px rgba(28, 27, 25, 0.06), 0 1px 2px rgba(28, 27, 25, 0.03);
+  --font-ui: "Geist", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, Menlo, monospace;
 }
 
-html, body { background: var(--color-surface-2); color: var(--color-ink); font-family: var(--font-ui); font-size: 14px; }
-.num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+html, body { background: var(--color-surface-2); color: var(--color-ink); font-family: var(--font-ui); font-size: 14px; -webkit-font-smoothing: antialiased; font-feature-settings: "ss01"; }
+.num { font-variant-numeric: tabular-nums; letter-spacing: -0.005em; }
+.mono { font-variant-numeric: tabular-nums; letter-spacing: 0; }
+h1, h2, h3 { letter-spacing: -0.015em; }
 .tbl { width: 100%; border-collapse: collapse; }
-.tbl th { text-align: left; white-space: nowrap; font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--color-ink-3); padding: 8px 10px; border-bottom: 1px solid var(--color-line); background: var(--color-surface-2); position: sticky; top: 0; z-index: 1; }
-.tbl td { padding: 7px 9px; border-bottom: 1px solid var(--color-line); vertical-align: top; }
-.tbl tr.click:hover td { background: var(--color-surface-3); cursor: pointer; }
+.tbl th { text-align: left; white-space: nowrap; font-weight: 500; font-size: 12px; color: var(--color-ink-3); padding: 10px 12px; border-bottom: 1px solid var(--color-line); background: var(--color-surface); position: sticky; top: 0; z-index: 1; }
+.tbl td { padding: 10px 12px; border-bottom: 1px solid var(--color-line); vertical-align: top; }
+.tbl tr:last-child td { border-bottom: 0; }
+.tbl tr.click:hover td { background: var(--color-surface-2); cursor: pointer; }
 .tbl td.r, .tbl th.r { text-align: right; }
+@page { size: Letter; margin: 0.6in 0.7in; }
 @media print {
+  html, body { background: #fff; font-size: 12px; }
+  .break-inside-avoid { break-inside: avoid; }
+  .break-after-avoid { break-after: avoid; }
+  tr { break-inside: avoid; }
   aside, .no-print { display: none !important; }
   main { margin: 0 !important; }
 }
+.tbl.compact td, .tbl.compact th { padding: 8px 8px; }
+.cents { font-size: 0.72em; opacity: 0.5; font-weight: inherit; margin-left: 0.02em; }
+
+@keyframes toast-in { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
+.toast-in { animation: toast-in 180ms ease-out; }

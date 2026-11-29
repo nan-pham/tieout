@@ -1,72 +1,174 @@
 import { useState } from 'react';
-import { ChevronDown, ChevronRight } from 'lucide-react';
+import { ArrowRight, CheckCircle2 } from 'lucide-react';
+import type { ReactNode } from 'react';
+import type { ReviewResult } from '../../engine';
+import { fmtDate, fmtInt } from '../../engine/util';
 import type { Ctx } from '../../App';
-import { Card, PageHead, Pill, statusLabel, statusTone } from '../kit';
+import DataSources from './DataSources';
+import { Card, Collapse, DocLink, PageHead, Pill, Stat, cx, reveal, statusLabel, statusTone, CollapseGroup } from '../kit';
 
 export default function Controls({ ctx }: { ctx: Ctx }) {
   const { r, independent } = ctx;
-  const [open, setOpen] = useState<Record<string, boolean>>({});
   const uv = r.usageValidation;
-  const areas = [...new Set(r.controls.map((c) => c.area))];
+  const [passOpen, setPassOpen] = useState(false);
+  const [indOpen, setIndOpen] = useState(false);
+  const [usageOpen, setUsageOpen] = useState(false);
+  const exceptions = r.controls.filter((c) => c.status === 'fail' || c.status === 'warn');
+  const passing = r.controls.filter((c) => c.status === 'pass' || c.status === 'info');
+  const areas = [...new Set(passing.map((c) => c.area))];
   return (
-    <div>
-      <PageHead title="Data & controls" sub="Completeness, reconciliation and evidence-timing checks run before any finding is trusted. Exceptions here explain findings; they are not hidden." />
-      <div className="grid grid-cols-[1fr_360px] gap-5">
-        <div className="space-y-4">
-          {areas.map((a) => (
-            <Card key={a} title={a} pad={false}>
+    <div className="max-w-[1120px]">
+      <PageHead title="Data & Controls" sub="Checks that run before any finding is trusted" />
+      <div className="grid grid-cols-3 gap-4 mb-6">
+        <Stat label="Checks Passing" value={`${passing.length} of ${r.controls.length}`} sub={`${exceptions.length} need attention`} onClick={() => { setPassOpen(true); reveal('passing'); }} />
+        <Stat label="Independent Recalculation" value={independent ? (independent.mismatches.length ? `${independent.mismatches.length} differences` : '$0.00 difference') : 'n/a'} sub={independent ? `${independent.checked} values matched by a separate script` : 'Supplied package only'} onClick={() => { setIndOpen(true); reveal('independent'); }} />
+        <Stat label="Usage Records Validated" value={(uv.uniqueRecords - uv.inactive - uv.replaced - uv.afterCutoff.length).toLocaleString()} sub={`of ${uv.rawRows.toLocaleString()} rows · ${uv.batchTie.filter((b) => b.ok).length}/${uv.batchTie.length} days tie to batch totals`} onClick={() => { setUsageOpen(true); reveal('usage-recon'); }} />
+      </div>
+
+      <div className="bg-surface rounded-card shadow-sh1 px-5 py-4 mb-4 flex items-start gap-6 flex-wrap">
+        {(['Package', 'Contracts', 'Customers', 'Usage', 'Billing', 'Approvals', 'Ledger'] as const).filter((a) => r.controls.some((c) => c.area === a)).map((a) => (
+          <div key={a}>
+            <div className="text-[12px] text-ink-3 mb-1.5">{a}</div>
+            <div className="flex gap-1">
               {r.controls.filter((c) => c.area === a).map((c) => (
-                <div key={c.id} className="border-b border-line last:border-0">
-                  <button className="w-full text-left px-5 py-3 flex items-start gap-3 hover:bg-surface-2" onClick={() => setOpen({ ...open, [c.id]: !open[c.id] })}>
-                    {c.items?.length ? (open[c.id] ? <ChevronDown size={16} className="mt-0.5 text-ink-3" /> : <ChevronRight size={16} className="mt-0.5 text-ink-3" />) : <span className="w-4" />}
-                    <div className="flex-1">
-                      <div className="flex items-center gap-2"><span className="num text-[11.5px] text-ink-3">{c.id}</span><span className="font-medium">{c.name}</span></div>
-                      <div className="text-ink-2 text-[13px] mt-0.5">{c.detail}</div>
-                    </div>
-                    <Pill t={statusTone[c.status]}>{statusLabel[c.status]}</Pill>
-                  </button>
-                  {open[c.id] && c.items?.length ? (
-                    <ul className="px-12 pb-3 text-[12.5px] text-ink-2 space-y-0.5">{c.items.map((i, k) => <li key={k} className="num text-[12px]">{i}</li>)}</ul>
-                  ) : null}
-                </div>
+                <button key={c.id} title={`${c.id} · ${c.name} — ${statusLabel[c.status]}`} aria-label={`${c.id} ${c.name}: ${statusLabel[c.status]}`}
+                  onClick={() => { if (c.status === 'fail' || c.status === 'warn') reveal(`ctl-${c.id}`); else { setPassOpen(true); reveal('passing'); } }}
+                  className={cx('w-[18px] h-[18px] rounded-[4px] transition-transform hover:scale-110', c.status === 'fail' ? 'bg-red' : c.status === 'warn' ? 'bg-amber' : 'bg-green/80')} />
               ))}
-            </Card>
-          ))}
-        </div>
-        <div className="space-y-4">
-          <Card title="Independent recalculation" sub="A separate Python script (verify/independent_check.py) recomputes every customer from the raw files. The app compares itself to that output.">
-            {independent ? (
-              independent.mismatches.length === 0
-                ? <div><Pill t="green">Agrees</Pill><p className="mt-2 text-[13px] text-ink-2">{independent.checked} values compared — usage, allowance, rates, billed amounts, credits, accruals, platform invoices, revenue, contract-asset reclass, unverified-usage scenarios, totals and journal-entry movements. Difference: $0.00.</p></div>
-                : <div><Pill t="red">{independent.mismatches.length} differences</Pill><ul className="mt-2 text-[12px] num">{independent.mismatches.slice(0, 20).map((m) => <li key={m}>{m}</li>)}</ul></div>
-            ) : <p className="text-ink-2 text-[13px]">Available for the supplied October package. For a new month, the in-app controls on this page still run; rerun the Python script to refresh the independent figures.</p>}
-          </Card>
-          <Card title="Usage reconciliation" sub="Export rows → validated records">
-            <table className="tbl text-[13px]">
-              <tbody>
-                <tr><td>Physical export rows</td><td className="r num">{uv.rawRows.toLocaleString()}</td></tr>
-                <tr><td>− exact duplicate rows (same record_id)</td><td className="r num">{uv.exactDuplicates.length}</td></tr>
-                <tr><td>− inactive / replaced versions</td><td className="r num">{uv.inactive + uv.replaced}</td></tr>
-                <tr><td>− ingested after close cutoff</td><td className="r num">{uv.afterCutoff.length}</td></tr>
-                <tr className="font-semibold"><td>Validated records (= batch controls)</td><td className="r num">{(uv.uniqueRecords - uv.inactive - uv.replaced - uv.afterCutoff.length).toLocaleString()}</td></tr>
-                <tr><td>Service dates tied to batch controls</td><td className="r num">{uv.batchTie.filter((b) => b.ok).length}/{uv.batchTie.length}</td></tr>
-                <tr><td>{r.month.label} records / runs</td><td className="r num">{uv.monthRecords} / {uv.monthUnits.toLocaleString()}</td></tr>
-                <tr><td>… of which on unverified workspaces</td><td className="r num">{r.unverified.reduce((s, w) => s + w.records, 0)} / {r.unverified.reduce((s, w) => s + w.units, 0).toLocaleString()}</td></tr>
-              </tbody>
-            </table>
-          </Card>
-          <Card title="Policy applied" sub="From START_HERE.pdf — the exercise accounting policy">
-            <ul className="text-[12.5px] text-ink-2 space-y-1.5 list-disc ml-4">
-              <li>Platform revenue = actual service days / 365, independent of invoice frequency; upgrade increments kept separate from the base schedule.</li>
-              <li>Usage: aggregate verified accounts, apply one calendar-month allowance (prorated or day-weighted, rounded once half up), × signed rate, rounded once to cents.</li>
-              <li>Usage accrued Dr 1150 / Cr 4010 in the service month; next-month invoice Dr 1100 / Cr 1150.</li>
-              <li>Customer-level net debit in 2200 reclassified to 1160; only incremental changes proposed.</li>
-              <li>Only issued credit notes count; approvals come from the Controller. Requests are not approvals.</li>
-              <li>Evidence available by cutoff {r.config.closeCutoff}; later records are excluded.</li>
-            </ul>
-          </Card>
+            </div>
+          </div>
+        ))}
+        <div className="ml-auto flex items-center gap-3 text-[12px] text-ink-3 self-center">
+          <span className="flex items-center gap-1.5"><i className="w-2.5 h-2.5 rounded-[3px] bg-green/80" />Pass</span>
+          <span className="flex items-center gap-1.5"><i className="w-2.5 h-2.5 rounded-[3px] bg-amber" />Review</span>
+          <span className="flex items-center gap-1.5"><i className="w-2.5 h-2.5 rounded-[3px] bg-red" />Exception</span>
         </div>
       </div>
+
+      <Card title="Needs Attention" sub={exceptions.every((c) => ['CON-2', 'CUS-2', 'USG-3'].includes(c.id)) ? 'Each one is covered by a finding or held out of the totals' : 'Resolve these before relying on the findings'} className="mb-4" pad={false}>
+        <div className="mt-2">
+          {exceptions.map((c) => {
+            const v = explain(c, r);
+            return (
+              <div key={c.id} id={`ctl-${c.id}`} className="px-5 py-4 border-t border-line scroll-mt-16">
+                <div className="flex items-start gap-3">
+                  <span className={cx('w-2 h-2 rounded-full mt-[7px] shrink-0', c.status === 'fail' ? 'bg-red' : 'bg-amber')} />
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2"><span className="font-medium text-[14px]">{v.title}</span><Pill t={statusTone[c.status]}>{statusLabel[c.status]}</Pill><span className="ml-auto text-[12px] text-ink-3" title={c.name}>{c.id}</span></div>
+                    <div className="text-[13px] text-ink-2 mt-1">{v.summary}</div>
+                    {v.rows.length > 0 && (
+                      <div className="mt-2.5 rounded-ctl border border-line divide-y divide-line">
+                        {v.rows.map((row, k) => (
+                          <div key={k} className="grid grid-cols-[minmax(0,1fr)_auto] gap-4 items-center px-3 py-2 text-[13px]">
+                            <div className="min-w-0"><span className="font-medium">{row.who}</span>{row.what && <span className="text-ink-2"> · {row.what}</span>}</div>
+                            {row.to ? <a href={`#${row.to}`} className="inline-flex items-center gap-1 text-accent hover:underline whitespace-nowrap text-[13px]">{row.link}<ArrowRight size={13} /></a> : <span className="text-[12px] text-ink-3 whitespace-nowrap">{row.link}</span>}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                    {v.note && <div className="text-[12px] text-ink-3 mt-2">{v.note}</div>}
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </Card>
+
+      <DataSources ctx={ctx} />
+
+      <CollapseGroup>
+      <Collapse id="passing" open={passOpen} onToggle={setPassOpen} className="mb-4" title={<span className="flex items-center gap-2"><CheckCircle2 size={16} className="text-green" /> {passing.length} checks pass</span>} meta={areas.join(' · ')}>
+        {areas.map((a) => (
+          <div key={a} className="mb-3">
+            <div className="text-[13px] text-ink-3 mb-1">{a}</div>
+            {passing.filter((c) => c.area === a).map((c) => (
+              <Collapse key={c.id} bare title={<span className="font-normal">{c.name}</span>} meta={<span className="mono text-[12px]">{c.id}</span>}>
+                <div className="text-[13px] text-ink-2">{c.detail}</div>
+                {c.items?.length ? <ul className="mt-1 text-[12px] text-ink-3 space-y-0.5">{c.items.map((i, k) => <li key={k}>{i}</li>)}</ul> : null}
+              </Collapse>
+            ))}
+          </div>
+        ))}
+      </Collapse>
+
+      <Collapse id="independent" open={indOpen} onToggle={setIndOpen} className="mb-4" title="Independent Recalculation" meta="How the numbers are double-checked">
+        <p className="text-[14px] text-ink-2 leading-relaxed">A separate Python script (<span className="mono">verify/independent_check.py</span>) re-reads the raw files and contract PDFs with different code and recomputes every customer: usage, allowance, rates, billed amounts, credits, accruals, platform invoices, revenue, contract-asset reclass, unverified-usage scenarios, totals and journal-entry movements. The app compares itself to that output; <span className="mono">npm test</span> fails on any one-cent difference.</p>
+        {independent && independent.mismatches.length > 0 && <ul className="mt-2 text-[12px]">{independent.mismatches.slice(0, 20).map((m) => <li key={m}>{m}</li>)}</ul>}
+      </Collapse>
+
+      <Collapse id="usage-recon" open={usageOpen} onToggle={setUsageOpen} className="mb-4" title="Usage Reconciliation" meta="Export rows → validated records">
+        <table className="tbl text-[13px]">
+          <tbody>
+            <tr><td>Physical export rows</td><td className="r num">{uv.rawRows.toLocaleString()}</td></tr>
+            <tr><td>− exact duplicate rows (same record_id)</td><td className="r num">{uv.exactDuplicates.length}</td></tr>
+            <tr><td>− inactive / replaced versions</td><td className="r num">{uv.inactive + uv.replaced}</td></tr>
+            <tr><td>− ingested after close cutoff</td><td className="r num">{uv.afterCutoff.length}</td></tr>
+            <tr className="font-semibold"><td>Validated records (= batch controls)</td><td className="r num">{(uv.uniqueRecords - uv.inactive - uv.replaced - uv.afterCutoff.length).toLocaleString()}</td></tr>
+            <tr><td>Period records / runs</td><td className="r num">{uv.monthRecords} / {uv.monthUnits.toLocaleString()}</td></tr>
+            <tr><td>… of which on unverified workspaces</td><td className="r num">{r.unverified.reduce((s, w) => s + w.records, 0)} / {r.unverified.reduce((s, w) => s + w.units, 0).toLocaleString()}</td></tr>
+          </tbody>
+        </table>
+      </Collapse>
+
+      <Collapse title="Accounting Policy Applied" meta="From START_HERE.pdf">
+        <ul className="text-[13px] text-ink-2 space-y-1.5 list-disc ml-4">
+          <li>Platform revenue = actual service days / 365, independent of invoice frequency; upgrade increments kept separate from the base schedule.</li>
+          <li>Usage: aggregate verified accounts, apply one calendar-month allowance (prorated or day-weighted, rounded once half up), × signed rate, rounded once to cents.</li>
+          <li>Usage accrued Dr 1150 / Cr 4010 in the service month; next-month invoice Dr 1100 / Cr 1150.</li>
+          <li>Customer-level net debit in 2200 reclassified to 1160; only incremental changes proposed.</li>
+          <li>Only issued credit notes count; approvals come from the Controller. Requests are not approvals.</li>
+          <li>Evidence available by cutoff {r.config.closeCutoff}; later records are excluded.</li>
+        </ul>
+      </Collapse>
+      </CollapseGroup>
     </div>
   );
+}
+
+type Row = { who: ReactNode; what?: ReactNode; link: string; to?: string };
+type Ctl = ReviewResult['controls'][number];
+
+/** Plain-language view of an exception, with each item linked to the finding (or customer) that resolves it. */
+function explain(c: Ctl, r: ReviewResult): { title: string; summary: ReactNode; rows: Row[]; note?: ReactNode } {
+  const fnd = (ns?: string, pred?: (f: ReviewResult['findings'][number]) => boolean) => r.findings.find((f) => (ns ? f.customer?.nsId === ns : true) && (!pred || pred(f)));
+  const short = (n: string) => n.replace(/, Inc\.$/, '');
+  const toFinding = (f?: ReviewResult['findings'][number]): Pick<Row, 'link' | 'to'> => f ? { link: `${f.id} ${f.label ?? 'View finding'}`, to: `/findings/${f.id}` } : { link: 'No finding' };
+  if (c.id === 'CON-2') {
+    const rows = r.customers.flatMap((cu) => cu.amendments.filter((a) => !a.loadedToBilling).map((a) => ({
+      who: short(cu.name),
+      what: <><DocLink file={a.doc.file} id={a.doc.documentId.value} /> <span className="text-ink-3">effective {fmtDate(a.doc.effectiveFrom.value)}</span></>,
+      ...toFinding(fnd(cu.nsId, (f) => f.classification !== 'valid')),
+    })));
+    return { title: 'Signed amendments not loaded into billing', summary: `${rows.length} signed amendment${rows.length === 1 ? ' was' : 's were'} never loaded into Stripe, so this period's invoices used the old terms.`, rows };
+  }
+  if (c.id === 'CUS-2') {
+    const f6 = fnd(undefined, (f) => !f.customer && f.classification === 'needs_info');
+    const rows: Row[] = r.unverified.map((w) => ({ who: 'Unverified workspace', what: <><span className="text-ink-3">{w.productAccountId}</span> · {fmtInt(w.units)} runs held out of totals</>, ...toFinding(f6) }));
+    const noAcct = r.customers.filter((cu) => cu.productAccounts.length === 0);
+    rows.push(...noAcct.map((cu) => ({ who: short(cu.name), what: 'no verified product account — usage not determinable (reported separately, not matched to any workspace)', ...toFinding(fnd(cu.nsId, (f) => f.classification === 'needs_info')) })));
+    rows.push(...r.usageValidation.outsideMappingWindow.map((x) => ({ who: x.product_account_id, what: `${fmtInt(Number(x.units))} runs on ${fmtDate(x.service_date)} fall outside every mapping window — not attributed`, link: 'See Data Sources' })));
+    const multi = r.customers.filter((cu) => cu.productAccounts.length > 1);
+    return {
+      title: 'Workspaces and customers not verified to each other',
+      summary: <>{r.unverified.length} workspace{r.unverified.length === 1 ? ' has' : 's have'} no verified owner; its usage is reported but kept out of all totals until Product Operations confirms who it belongs to.{noAcct.length ? <> {noAcct.length} customer{noAcct.length === 1 ? ' has' : 's have'} no verified product account, so {noAcct.length === 1 ? 'its' : 'their'} usage can't be measured. The two lists are not matched to each other (MSG-2026-131).</> : null}</>,
+      rows,
+      note: multi.length ? <>Also checked: {multi.map((cu, i) => <span key={cu.nsId}>{i ? ' and ' : ''}<a className="hover:underline hover:text-accent" href={`#/billing/${cu.nsId}`}>{short(cu.name)}</a></span>)} each have two workspaces (East + West), combined before applying the allowance.</> : undefined,
+    };
+  }
+  if (c.id === 'USG-3') {
+    const rows = r.customers.flatMap((cu) => cu.usage.lateRecords.map((x) => ({
+      who: short(cu.name),
+      what: <>{fmtInt(x.units)} runs for {fmtDate(x.service_date)} arrived {fmtDate(x.ingested_at.slice(0, 10))}, after the usage invoice</>,
+      ...toFinding(fnd(cu.nsId, (f) => f.classification !== 'valid')),
+    })));
+    const cut = r.usageValidation.afterCutoff.length;
+    return { title: 'Usage arrived after invoicing', summary: <>{rows.length} record{rows.length === 1 ? '' : 's'} arrived after the customer was already invoiced. {cut ? `${cut} record${cut === 1 ? '' : 's'} arrived after the close cutoff and ${cut === 1 ? 'is' : 'are'} excluded.` : 'Nothing arrived after the close cutoff.'}</>, rows };
+  }
+  if (c.id === 'PKG-2') {
+    const exp = r.config.expectedRowCounts ?? {};
+    const rows = Object.entries(exp).filter(([f, n]) => (r.loaded.physicalRows[f] ?? 0) !== n).map(([f, n]) => ({ who: f, what: `${fmtInt(r.loaded.physicalRows[f] ?? 0)} rows received, ${fmtInt(n)} expected`, link: 'See Data Sources' }));
+    return { title: 'Files incomplete or changed', summary: `${rows.length} file${rows.length === 1 ? ' has' : 's have'} a different row count than the source system reported. Findings that depend on ${rows.length === 1 ? 'it' : 'them'} may be incomplete.`, rows };
+  }
+  return { title: c.name, summary: c.detail, rows: (c.items ?? []).filter((i) => !i.endsWith(' ✓')).map((i) => ({ who: i, link: '' })) };
 }

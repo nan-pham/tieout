@@ -1,0 +1,1992 @@
+{
+ "customers": {
+  "142182": {
+   "name": "Highwater Studio, Inc.",
+   "platform": {
+    "additional_charges_cents": 0,
+    "billing_diff_cents": 0,
+    "contract_asset_reclass_cents": 0,
+    "invoices": [
+     {
+      "actual_cents": 2400000,
+      "expected_cents": 2400000,
+      "period_end": "2027-09-01",
+      "period_start": "2026-09-01"
+     }
+    ],
+    "revenue_adj_cents": 197260,
+    "revenue_booked_cents": 0,
+    "revenue_expected_cents": 197260
+   },
+   "usage": {
+    "accrual_booked_cents": 0,
+    "actual_net_cents": 574136,
+    "allowance": 10000,
+    "approved_adjustment_cents": 0,
+    "billable_units": 71767,
+    "billed_cents": 574136,
+    "billing_diff_cents": 0,
+    "credited_cents": 0,
+    "expected_cents": 574136,
+    "expected_net_cents": 574136,
+    "revenue_adj_cents": 574136,
+    "units": 81767
+   }
+  },
+  "148565": {
+   "name": "Zephyr Grove, Inc.",
+   "platform": {
+    "additional_charges_cents": 0,
+    "billing_diff_cents": 0,
+    "contract_asset_reclass_cents": 389042,
+    "invoices": [
+     {
+      "actual_cents": 400000,
+      "expected_cents": 400000,
+      "period_end": "2026-10-01",
+      "period_start": "2026-09-01"
+     }
+    ],
+    "revenue_adj_cents": 394521,
+    "revenue_booked_cents": 0,
+    "revenue_expected_cents": 394521
+   },
+   "usage": {
+    "accrual_booked_cents": 0,
+    "actual_net_cents": 89110,
+    "allowance": 30000,
+    "approved_adjustment_cents": 0,
+    "billable_units": 17822,
+    "billed_cents": 89110,
+    "billing_diff_cents": 0,
+    "credited_cents": 0,
+    "expected_cents": 89110,
+    "expected_net_cents": 89110,
+    "revenue_adj_cents": 89110,
+    "units": 47822
+   }
+  },
+  "186097": {
+   "name": "Alder Fieldworks, Inc.",
+   "platform": {
+    "additional_charges_cents": 0,
+    "billing_diff_cents": 0,
+    "contract_asset_reclass_cents": 0,
+    "invoices": [
+     {
+      "actual_cents": 2400000,
+      "expected_cents": 2400000,
+      "period_end": "2027-09-01",
+      "period_start": "2026-09-01"
+     }
+    ],
+    "revenue_adj_cents": 197260,
+    "revenue_booked_cents": 0,
+    "revenue_expected_cents": 197260
+   },
+   "usage": {
+    "accrual_booked_cents": 0,
+    "actual_net_cents": 143736,
+    "allowance": 10000,
+    "approved_adjustment_cents": 0,
+    "billable_units": 17967,
+    "billed_cents": 143736,
+    "billing_diff_cents": 0,
+    "credited_cents": 0,
+    "expected_cents": 143736,
+    "expected_net_cents": 143736,
+    "revenue_adj_cents": 143736,
+    "units": 27967
+   }
+  },
+  "188999": {
+   "name": "Yarrow Ridge, Inc.",
+   "platform": {
+    "additional_charges_cents": 0,
+    "billing_diff_cents": 0,
+    "contract_asset_reclass_cents": 389042,
+    "invoices": [
+     {
+      "actual_cents": 400000,
+      "expected_cents": 400000,
+      "period_end": "2026-10-01",
+      "period_start": "2026-09-01"
+     }
+    ],
+    "revenue_adj_cents": 394521,
+    "revenue_booked_cents": 0,
+    "revenue_expected_cents": 394521
+   },
+   "usage": {
+    "accrual_booked_cents": 0,
+    "actual_net_cents": 316164,
+    "allowance": 30000,
+    "approved_adjustment_cents": 0,
+    "billable_units": 26347,
+    "billed_cents": 316164,
+    "billing_diff_cents": 0,
+    "credited_cents": 0,
+    "expected_cents": 316164,
+    "expected_net_cents": 316164,
+    "revenue_adj_cents": 316164,
+    "units": 56347
+   }
+  },
+  "232251": {
+   "name": "Larch Point Services, Inc.",
+   "platform": {
+    "additional_charges_cents": 0,
+    "billing_diff_cents": 0,
+    "contract_asset_reclass_cents": 291780,
+    "invoices": [
+     {
+      "actual_cents": 300000,
+      "expected_cents": 300000,
+      "period_end": "2026-10-01",
+      "period_start": "2026-09-01"
+     }
+    ],
+    "revenue_adj_cents": 295890,
+    "revenue_booked_cents": 0,
+    "revenue_expected_cents": 295890
+   },
+   "usage": {
+    "accrual_booked_cents": 0,
+    "actual_net_cents": 140532,
+    "allowance": 20000,
+    "approved_adjustment_cents": 0,
+    "billable_units": 23422,
+    "billed_cents": 140532,
+    "billing_diff_cents": 0,
+    "credited_cents": 0,
+    "expected_cents": 140532,
+    "expected_net_cents": 140532,
+    "revenue_adj_cents": 140532,
+    "units": 43422
+   }
+  },
+  "240793": {
+   "name": "Westhaven Metrics, Inc.",
+   "platform": {
+    "additional_charges_cents": 0,
+    "billing_diff_cents": 0,
+    "contract_asset_reclass_cents": 389042,
+    "invoices": [
+     {
+      "actual_cents": 400000,
+      "expected_cents": 400000,
+      "period_end": "2026-10-01",
+      "period_start": "2026-09-01"
+     }
+    ],
+    "revenue_adj_cents": 394521,
+    "revenue_booked_cents": 0,
+    "revenue_expected_cents": 394521
+   },
+   "usage": {
+    "accrual_booked_cents": 0,
+    "actual_net_cents": 119785,
+    "allowance": 30000,
+    "approved_adjustment_cents": 0,
+    "billable_units": 23957,
+    "billed_cents": 119785,
+    "billing_diff_cents": 0,
+    "credited_cents": 0,
+    "expected_cents": 119785,
+    "expected_net_cents": 119785,
+    "revenue_adj_cents": 119785,
+    "units": 53957
+   }
+  },
+  "260381": {
+   "name": "Crescent Shore, Inc.",
+   "platform": {
+    "additional_charges_cents": 0,
+    "billing_diff_cents": 0,
+    "contract_asset_reclass_cents": 26028,
+    "invoices": [
+     {
+      "actual_cents": 500000,
+      "expected_cents": 500000,
+      "period_end": "2026-10-15",
+      "period_start": "2026-09-15"
+     }
+    ],
+    "revenue_adj_cents": 263014,
+    "revenue_booked_cents": 0,
+    "revenue_expected_cents": 263014
+   },
+   "usage": {
+    "accrual_booked_cents": 0,
+    "actual_net_cents": 12800,
+    "allowance": 21333,
+    "approved_adjustment_cents": 0,
+    "billable_units": 3200,
+    "billed_cents": 12800,
+    "billing_diff_cents": 0,
+    "credited_cents": 0,
+    "expected_cents": 12800,
+    "expected_net_cents": 12800,
+    "revenue_adj_cents": 12800,
+    "units": 24533
+   }
+  },
+  "286595": {
+   "name": "Falcon Ridge Software, Inc.",
+   "platform": {
+    "additional_charges_cents": 0,
+    "billing_diff_cents": 0,
+    "contract_asset_reclass_cents": 0,
+    "invoices": [
+     {
+      "actual_cents": 2400000,
+      "expected_cents": 2400000,
+      "period_end": "2027-09-01",
+      "period_start": "2026-09-01"
+     }
+    ],
+    "revenue_adj_cents": 197260,
+    "revenue_booked_cents": 0,
+    "revenue_expected_cents": 197260
+   },
+   "usage": {
+    "accrual_booked_cents": 0,
+    "actual_net_cents": 672048,
+    "allowance": 10000,
+    "approved_adjustment_cents": 0,
+    "billable_units": 84006,
+    "billed_cents": 672048,
+    "billing_diff_cents": 0,
+    "credited_cents": 0,
+    "expected_cents": 672048,
+    "expected_net_cents": 672048,
+    "revenue_adj_cents": 672048,
+    "units": 94006
+   }
+  },
+  "300468": {
+   "name": "Oak Harbor Digital, Inc.",
+   "platform": {
+    "additional_charges_cents": 0,
+    "billing_diff_cents": 0,
+    "contract_asset_reclass_cents": 291780,
+    "invoices": [
+     {
+      "actual_cents": 300000,
+      "expected_cents": 300000,
+      "period_end": "2026-10-01",
+      "period_start": "2026-09-01"
+     }
+    ],
+    "revenue_adj_cents": 295890,
+    "revenue_booked_cents": 0,
+    "revenue_expected_cents": 295890
+   },
+   "usage": {
+    "accrual_booked_cents": 0,
+    "actual_net_cents": 194904,
+    "allowance": 20000,
+    "approved_adjustment_cents": 0,
+    "billable_units": 32484,
+    "billed_cents": 194904,
+    "billing_diff_cents": 0,
+    "credited_cents": 0,
+    "expected_cents": 194904,
+    "expected_net_cents": 194904,
+    "revenue_adj_cents": 194904,
+    "units": 52484
+   }
+  },
+  "314334": {
+   "name": "Aspen Vale, Inc.",
+   "platform": {
+    "additional_charges_cents": 0,
+    "billing_diff_cents": 0,
+    "contract_asset_reclass_cents": 389042,
+    "invoices": [
+     {
+      "actual_cents": 400000,
+      "expected_cents": 400000,
+      "period_end": "2026-10-01",
+      "period_start": "2026-09-01"
+     }
+    ],
+    "revenue_adj_cents": 394521,
+    "revenue_booked_cents": 0,
+    "revenue_expected_cents": 394521
+   },
+   "usage": {
+    "accrual_booked_cents": 0,
+    "actual_net_cents": 41570,
+    "allowance": 30000,
+    "approved_adjustment_cents": 0,
+    "billable_units": 8314,
+    "billed_cents": 41570,
+    "billing_diff_cents": 0,
+    "credited_cents": 0,
+    "expected_cents": 41570,
+    "expected_net_cents": 41570,
+    "revenue_adj_cents": 41570,
+    "units": 38314
+   }
+  },
+  "335780": {
+   "name": "Meridian Process Systems, Inc.",
+   "platform": {
+    "additional_charges_cents": 0,
+    "billing_diff_cents": 0,
+    "contract_asset_reclass_cents": 389042,
+    "invoices": [
+     {
+      "actual_cents": 400000,
+      "expected_cents": 400000,
+      "period_end": "2026-10-01",
+      "period_start": "2026-09-01"
+     }
+    ],
+    "revenue_adj_cents": 394521,
+    "revenue_booked_cents": 0,
+    "revenue_expected_cents": 394521
+   },
+   "usage": {
+    "accrual_booked_cents": 0,
+    "actual_net_cents": 298548,
+    "allowance": 30000,
+    "approved_adjustment_cents": 0,
+    "billable_units": 24879,
+    "billed_cents": 298548,
+    "billing_diff_cents": 0,
+    "credited_cents": 0,
+    "expected_cents": 298548,
+    "expected_net_cents": 298548,
+    "revenue_adj_cents": 298548,
+    "units": 54879
+   }
+  },
+  "436791": {
+   "name": "Evergreen Dispatch, Inc.",
+   "platform": {
+    "additional_charges_cents": 0,
+    "billing_diff_cents": 0,
+    "contract_asset_reclass_cents": 0,
+    "invoices": [
+     {
+      "actual_cents": 2400000,
+      "expected_cents": 2400000,
+      "period_end": "2027-09-01",
+      "period_start": "2026-09-01"
+     }
+    ],
+    "revenue_adj_cents": 197260,
+    "revenue_booked_cents": 0,
+    "revenue_expected_cents": 197260
+   },
+   "usage": {
+    "accrual_booked_cents": 0,
+    "actual_net_cents": 246232,
+    "allowance": 10000,
+    "approved_adjustment_cents": 0,
+    "billable_units": 30779,
+    "billed_cents": 246232,
+    "billing_diff_cents": 0,
+    "credited_cents": 0,
+    "expected_cents": 246232,
+    "expected_net_cents": 246232,
+    "revenue_adj_cents": 246232,
+    "units": 40779
+   }
+  },
+  "437384": {
+   "name": "Juniper Signal Works, Inc.",
+   "platform": {
+    "additional_charges_cents": 0,
+    "billing_diff_cents": 0,
+    "contract_asset_reclass_cents": 389042,
+    "invoices": [
+     {
+      "actual_cents": 400000,
+      "expected_cents": 400000,
+      "period_end": "2026-10-01",
+      "period_start": "2026-09-01"
+     }
+    ],
+    "revenue_adj_cents": 394521,
+    "revenue_booked_cents": 0,
+    "revenue_expected_cents": 394521
+   },
+   "usage": {
+    "accrual_booked_cents": 0,
+    "actual_net_cents": 432000,
+    "allowance": 30000,
+    "approved_adjustment_cents": 0,
+    "billable_units": 27000,
+    "billed_cents": 432000,
+    "billing_diff_cents": 0,
+    "credited_cents": 0,
+    "expected_cents": 432000,
+    "expected_net_cents": 432000,
+    "revenue_adj_cents": 432000,
+    "units": 57000
+   }
+  },
+  "477694": {
+   "name": "Copper Finch Systems, Inc.",
+   "platform": {
+    "additional_charges_cents": 0,
+    "billing_diff_cents": 0,
+    "contract_asset_reclass_cents": 0,
+    "invoices": [
+     {
+      "actual_cents": 2400000,
+      "expected_cents": 2400000,
+      "period_end": "2027-09-01",
+      "period_start": "2026-09-01"
+     }
+    ],
+    "revenue_adj_cents": 197260,
+    "revenue_booked_cents": 0,
+    "revenue_expected_cents": 197260
+   },
+   "usage": {
+    "accrual_booked_cents": 0,
+    "actual_net_cents": 133584,
+    "allowance": 10000,
+    "approved_adjustment_cents": 0,
+    "billable_units": 16698,
+    "billed_cents": 133584,
+    "billing_diff_cents": 0,
+    "credited_cents": 0,
+    "expected_cents": 133584,
+    "expected_net_cents": 133584,
+    "revenue_adj_cents": 133584,
+    "units": 26698
+   }
+  },
+  "507826": {
+   "name": "Maple Lantern, Inc.",
+   "platform": {
+    "additional_charges_cents": 0,
+    "billing_diff_cents": 0,
+    "contract_asset_reclass_cents": 291780,
+    "invoices": [
+     {
+      "actual_cents": 300000,
+      "expected_cents": 300000,
+      "period_end": "2026-10-01",
+      "period_start": "2026-09-01"
+     }
+    ],
+    "revenue_adj_cents": 295890,
+    "revenue_booked_cents": 0,
+    "revenue_expected_cents": 295890
+   },
+   "usage": {
+    "accrual_booked_cents": 0,
+    "actual_net_cents": 478230,
+    "allowance": 20000,
+    "approved_adjustment_cents": 0,
+    "billable_units": 79705,
+    "billed_cents": 478230,
+    "billing_diff_cents": 0,
+    "credited_cents": 0,
+    "expected_cents": 478230,
+    "expected_net_cents": 478230,
+    "revenue_adj_cents": 478230,
+    "units": 99705
+   }
+  },
+  "553102": {
+   "name": "Northbank Design, Inc.",
+   "platform": {
+    "additional_charges_cents": 0,
+    "billing_diff_cents": 0,
+    "contract_asset_reclass_cents": 291780,
+    "invoices": [
+     {
+      "actual_cents": 300000,
+      "expected_cents": 300000,
+      "period_end": "2026-10-01",
+      "period_start": "2026-09-01"
+     }
+    ],
+    "revenue_adj_cents": 295890,
+    "revenue_booked_cents": 0,
+    "revenue_expected_cents": 295890
+   },
+   "usage": {
+    "accrual_booked_cents": 0,
+    "actual_net_cents": 145392,
+    "allowance": 20000,
+    "approved_adjustment_cents": 0,
+    "billable_units": 24232,
+    "billed_cents": 145392,
+    "billing_diff_cents": 0,
+    "credited_cents": 0,
+    "expected_cents": 145392,
+    "expected_net_cents": 145392,
+    "revenue_adj_cents": 145392,
+    "units": 44232
+   }
+  },
+  "561562": {
+   "name": "Pine Summit Logistics, Inc.",
+   "platform": {
+    "additional_charges_cents": 0,
+    "billing_diff_cents": 0,
+    "contract_asset_reclass_cents": 291780,
+    "invoices": [
+     {
+      "actual_cents": 300000,
+      "expected_cents": 300000,
+      "period_end": "2026-10-01",
+      "period_start": "2026-09-01"
+     }
+    ],
+    "revenue_adj_cents": 295890,
+    "revenue_booked_cents": 0,
+    "revenue_expected_cents": 295890
+   },
+   "usage": {
+    "accrual_booked_cents": 0,
+    "actual_net_cents": 249654,
+    "allowance": 20000,
+    "approved_adjustment_cents": 0,
+    "billable_units": 41609,
+    "billed_cents": 249654,
+    "billing_diff_cents": 0,
+    "credited_cents": 0,
+    "expected_cents": 249654,
+    "expected_net_cents": 249654,
+    "revenue_adj_cents": 249654,
+    "units": 61609
+   }
+  },
+  "620310": {
+   "name": "Indigo Trail Networks, Inc.",
+   "platform": {
+    "additional_charges_cents": 0,
+    "billing_diff_cents": 0,
+    "contract_asset_reclass_cents": 0,
+    "invoices": [
+     {
+      "actual_cents": 2400000,
+      "expected_cents": 2400000,
+      "period_end": "2027-09-01",
+      "period_start": "2026-09-01"
+     }
+    ],
+    "revenue_adj_cents": 197260,
+    "revenue_booked_cents": 0,
+    "revenue_expected_cents": 197260
+   },
+   "usage": {
+    "accrual_booked_cents": 0,
+    "actual_net_cents": 303192,
+    "allowance": 10000,
+    "approved_adjustment_cents": 0,
+    "billable_units": 37899,
+    "billed_cents": 303192,
+    "billing_diff_cents": 0,
+    "credited_cents": 0,
+    "expected_cents": 303192,
+    "expected_net_cents": 303192,
+    "revenue_adj_cents": 303192,
+    "units": 47899
+   }
+  },
+  "639373": {
+   "name": "Cedar Harbor Labs, Inc.",
+   "platform": {
+    "additional_charges_cents": 0,
+    "billing_diff_cents": 0,
+    "contract_asset_reclass_cents": 389042,
+    "invoices": [
+     {
+      "actual_cents": 400000,
+      "expected_cents": 400000,
+      "period_end": "2026-10-01",
+      "period_start": "2026-09-01"
+     }
+    ],
+    "revenue_adj_cents": 394521,
+    "revenue_booked_cents": 0,
+    "revenue_expected_cents": 394521
+   },
+   "usage": {
+    "accrual_booked_cents": 0,
+    "actual_net_cents": 1224320,
+    "allowance": 30000,
+    "approved_adjustment_cents": 0,
+    "billable_units": 30608,
+    "billed_cents": 1224320,
+    "billing_diff_cents": 0,
+    "credited_cents": 0,
+    "expected_cents": 1224320,
+    "expected_net_cents": 1224320,
+    "revenue_adj_cents": 1224320,
+    "units": 60608
+   }
+  },
+  "654552": {
+   "name": "Kestrel Bridge, Inc.",
+   "platform": {
+    "additional_charges_cents": 0,
+    "billing_diff_cents": 0,
+    "contract_asset_reclass_cents": 291780,
+    "invoices": [
+     {
+      "actual_cents": 300000,
+      "expected_cents": 300000,
+      "period_end": "2026-10-01",
+      "period_start": "2026-09-01"
+     }
+    ],
+    "revenue_adj_cents": 295890,
+    "revenue_booked_cents": 0,
+    "revenue_expected_cents": 295890
+   },
+   "usage": {
+    "accrual_booked_cents": 0,
+    "actual_net_cents": 272352,
+    "allowance": 20000,
+    "approved_adjustment_cents": 0,
+    "billable_units": 45392,
+    "billed_cents": 272352,
+    "billing_diff_cents": 0,
+    "credited_cents": 0,
+    "expected_cents": 272352,
+    "expected_net_cents": 272352,
+    "revenue_adj_cents": 272352,
+    "units": 65392
+   }
+  },
+  "676664": {
+   "name": "Silver Current, Inc.",
+   "platform": {
+    "additional_charges_cents": 0,
+    "billing_diff_cents": 0,
+    "contract_asset_reclass_cents": 291780,
+    "invoices": [
+     {
+      "actual_cents": 300000,
+      "expected_cents": 300000,
+      "period_end": "2026-10-01",
+      "period_start": "2026-09-01"
+     }
+    ],
+    "revenue_adj_cents": 295890,
+    "revenue_booked_cents": 0,
+    "revenue_expected_cents": 295890
+   },
+   "usage": {
+    "accrual_booked_cents": 0,
+    "actual_net_cents": 275352,
+    "allowance": 20000,
+    "approved_adjustment_cents": 0,
+    "billable_units": 45892,
+    "billed_cents": 275352,
+    "billing_diff_cents": 0,
+    "credited_cents": 0,
+    "expected_cents": 275352,
+    "expected_net_cents": 275352,
+    "revenue_adj_cents": 275352,
+    "units": 65892
+   }
+  },
+  "730965": {
+   "name": "Quartz Meadow, Inc.",
+   "platform": {
+    "additional_charges_cents": 0,
+    "billing_diff_cents": 0,
+    "contract_asset_reclass_cents": 291780,
+    "invoices": [
+     {
+      "actual_cents": 300000,
+      "expected_cents": 300000,
+      "period_end": "2026-10-01",
+      "period_start": "2026-09-01"
+     }
+    ],
+    "revenue_adj_cents": 295890,
+    "revenue_booked_cents": 0,
+    "revenue_expected_cents": 295890
+   },
+   "usage": {
+    "accrual_booked_cents": 0,
+    "actual_net_cents": 456822,
+    "allowance": 20000,
+    "approved_adjustment_cents": 0,
+    "billable_units": 76137,
+    "billed_cents": 456822,
+    "billing_diff_cents": 0,
+    "credited_cents": 0,
+    "expected_cents": 456822,
+    "expected_net_cents": 456822,
+    "revenue_adj_cents": 456822,
+    "units": 96137
+   }
+  },
+  "731059": {
+   "name": "Driftwood Research, Inc.",
+   "platform": {
+    "additional_charges_cents": 0,
+    "billing_diff_cents": 0,
+    "contract_asset_reclass_cents": 0,
+    "invoices": [
+     {
+      "actual_cents": 2400000,
+      "expected_cents": 2400000,
+      "period_end": "2027-09-01",
+      "period_start": "2026-09-01"
+     }
+    ],
+    "revenue_adj_cents": 197260,
+    "revenue_booked_cents": 0,
+    "revenue_expected_cents": 197260
+   },
+   "usage": {
+    "accrual_booked_cents": 0,
+    "actual_net_cents": 122016,
+    "allowance": 10000,
+    "approved_adjustment_cents": 0,
+    "billable_units": 15252,
+    "billed_cents": 122016,
+    "billing_diff_cents": 0,
+    "credited_cents": 0,
+    "expected_cents": 122016,
+    "expected_net_cents": 122016,
+    "revenue_adj_cents": 122016,
+    "units": 25252
+   }
+  },
+  "810234": {
+   "name": "Beacon Marsh, Inc.",
+   "platform": {
+    "additional_charges_cents": 0,
+    "billing_diff_cents": 0,
+    "contract_asset_reclass_cents": 389042,
+    "invoices": [
+     {
+      "actual_cents": 400000,
+      "expected_cents": 400000,
+      "period_end": "2026-10-01",
+      "period_start": "2026-09-01"
+     }
+    ],
+    "revenue_adj_cents": 394521,
+    "revenue_booked_cents": 0,
+    "revenue_expected_cents": 394521
+   },
+   "usage": {
+    "accrual_booked_cents": 0,
+    "actual_net_cents": 156540,
+    "allowance": 30000,
+    "approved_adjustment_cents": 0,
+    "billable_units": 15654,
+    "billed_cents": 156540,
+    "billing_diff_cents": 0,
+    "credited_cents": 0,
+    "expected_cents": 156540,
+    "expected_net_cents": 156540,
+    "revenue_adj_cents": 156540,
+    "units": 45654
+   }
+  },
+  "839653": {
+   "name": "Willow Passage, Inc.",
+   "platform": {
+    "additional_charges_cents": 0,
+    "billing_diff_cents": 0,
+    "contract_asset_reclass_cents": 26028,
+    "invoices": [
+     {
+      "actual_cents": 500000,
+      "expected_cents": 500000,
+      "period_end": "2026-10-15",
+      "period_start": "2026-09-15"
+     }
+    ],
+    "revenue_adj_cents": 263014,
+    "revenue_booked_cents": 0,
+    "revenue_expected_cents": 263014
+   },
+   "usage": {
+    "accrual_booked_cents": 0,
+    "actual_net_cents": 0,
+    "allowance": 21333,
+    "approved_adjustment_cents": 0,
+    "billable_units": 0,
+    "billed_cents": 0,
+    "billing_diff_cents": 0,
+    "credited_cents": 0,
+    "expected_cents": 0,
+    "expected_net_cents": 0,
+    "revenue_adj_cents": 0,
+    "units": 0
+   }
+  },
+  "856042": {
+   "name": "Riverbend Operations, Inc.",
+   "platform": {
+    "additional_charges_cents": 0,
+    "billing_diff_cents": 0,
+    "contract_asset_reclass_cents": 291780,
+    "invoices": [
+     {
+      "actual_cents": 300000,
+      "expected_cents": 300000,
+      "period_end": "2026-10-01",
+      "period_start": "2026-09-01"
+     }
+    ],
+    "revenue_adj_cents": 295890,
+    "revenue_booked_cents": 0,
+    "revenue_expected_cents": 295890
+   },
+   "usage": {
+    "accrual_booked_cents": 0,
+    "actual_net_cents": 22044,
+    "allowance": 20000,
+    "approved_adjustment_cents": 0,
+    "billable_units": 3674,
+    "billed_cents": 22044,
+    "billing_diff_cents": 0,
+    "credited_cents": 0,
+    "expected_cents": 22044,
+    "expected_net_cents": 22044,
+    "revenue_adj_cents": 22044,
+    "units": 23674
+   }
+  },
+  "866587": {
+   "name": "Brookstone Data, Inc.",
+   "platform": {
+    "additional_charges_cents": 0,
+    "billing_diff_cents": 0,
+    "contract_asset_reclass_cents": 0,
+    "invoices": [
+     {
+      "actual_cents": 2400000,
+      "expected_cents": 2400000,
+      "period_end": "2027-09-01",
+      "period_start": "2026-09-01"
+     }
+    ],
+    "revenue_adj_cents": 197260,
+    "revenue_booked_cents": 0,
+    "revenue_expected_cents": 197260
+   },
+   "usage": {
+    "accrual_booked_cents": 0,
+    "actual_net_cents": 180992,
+    "allowance": 10000,
+    "approved_adjustment_cents": 0,
+    "billable_units": 22624,
+    "billed_cents": 180992,
+    "billing_diff_cents": 0,
+    "credited_cents": 0,
+    "expected_cents": 180992,
+    "expected_net_cents": 180992,
+    "revenue_adj_cents": 180992,
+    "units": 32624
+   }
+  },
+  "879513": {
+   "name": "Juniper Bay Analytics, Inc.",
+   "platform": {
+    "additional_charges_cents": 0,
+    "billing_diff_cents": 0,
+    "contract_asset_reclass_cents": 0,
+    "invoices": [
+     {
+      "actual_cents": 2400000,
+      "expected_cents": 2400000,
+      "period_end": "2027-09-01",
+      "period_start": "2026-09-01"
+     }
+    ],
+    "revenue_adj_cents": 197260,
+    "revenue_booked_cents": 0,
+    "revenue_expected_cents": 197260
+   },
+   "usage": {
+    "accrual_booked_cents": 0,
+    "actual_net_cents": 209160,
+    "allowance": 10000,
+    "approved_adjustment_cents": 0,
+    "billable_units": 26145,
+    "billed_cents": 209160,
+    "billing_diff_cents": 0,
+    "credited_cents": 0,
+    "expected_cents": 209160,
+    "expected_net_cents": 209160,
+    "revenue_adj_cents": 209160,
+    "units": 36145
+   }
+  },
+  "941670": {
+   "name": "Timberline Insights, Inc.",
+   "platform": {
+    "additional_charges_cents": 0,
+    "billing_diff_cents": 0,
+    "contract_asset_reclass_cents": 291780,
+    "invoices": [
+     {
+      "actual_cents": 300000,
+      "expected_cents": 300000,
+      "period_end": "2026-10-01",
+      "period_start": "2026-09-01"
+     }
+    ],
+    "revenue_adj_cents": 295890,
+    "revenue_booked_cents": 0,
+    "revenue_expected_cents": 295890
+   },
+   "usage": {
+    "accrual_booked_cents": 0,
+    "actual_net_cents": 356082,
+    "allowance": 20000,
+    "approved_adjustment_cents": 0,
+    "billable_units": 59347,
+    "billed_cents": 356082,
+    "billing_diff_cents": 0,
+    "credited_cents": 0,
+    "expected_cents": 356082,
+    "expected_net_cents": 356082,
+    "revenue_adj_cents": 356082,
+    "units": 79347
+   }
+  },
+  "963044": {
+   "name": "Granite Orchard, Inc.",
+   "platform": {
+    "additional_charges_cents": 0,
+    "billing_diff_cents": 0,
+    "contract_asset_reclass_cents": 0,
+    "invoices": [
+     {
+      "actual_cents": 2400000,
+      "expected_cents": 2400000,
+      "period_end": "2027-09-01",
+      "period_start": "2026-09-01"
+     }
+    ],
+    "revenue_adj_cents": 197260,
+    "revenue_booked_cents": 0,
+    "revenue_expected_cents": 197260
+   },
+   "usage": {
+    "accrual_booked_cents": 0,
+    "actual_net_cents": 349800,
+    "allowance": 10000,
+    "approved_adjustment_cents": 0,
+    "billable_units": 43725,
+    "billed_cents": 349800,
+    "billing_diff_cents": 0,
+    "credited_cents": 0,
+    "expected_cents": 349800,
+    "expected_net_cents": 349800,
+    "revenue_adj_cents": 349800,
+    "units": 53725
+   }
+  }
+ },
+ "journal_entries": [
+  {
+   "customer": "186097",
+   "lines": [
+    {
+     "account": "1150",
+     "credit_cents": 0,
+     "debit_cents": 143736
+    },
+    {
+     "account": "4010",
+     "credit_cents": 143736,
+     "debit_cents": 0
+    },
+    {
+     "account": "2200",
+     "credit_cents": 0,
+     "debit_cents": 197260
+    },
+    {
+     "account": "4000",
+     "credit_cents": 197260,
+     "debit_cents": 0
+    }
+   ]
+  },
+  {
+   "customer": "866587",
+   "lines": [
+    {
+     "account": "1150",
+     "credit_cents": 0,
+     "debit_cents": 180992
+    },
+    {
+     "account": "4010",
+     "credit_cents": 180992,
+     "debit_cents": 0
+    },
+    {
+     "account": "2200",
+     "credit_cents": 0,
+     "debit_cents": 197260
+    },
+    {
+     "account": "4000",
+     "credit_cents": 197260,
+     "debit_cents": 0
+    }
+   ]
+  },
+  {
+   "customer": "477694",
+   "lines": [
+    {
+     "account": "1150",
+     "credit_cents": 0,
+     "debit_cents": 133584
+    },
+    {
+     "account": "4010",
+     "credit_cents": 133584,
+     "debit_cents": 0
+    },
+    {
+     "account": "2200",
+     "credit_cents": 0,
+     "debit_cents": 197260
+    },
+    {
+     "account": "4000",
+     "credit_cents": 197260,
+     "debit_cents": 0
+    }
+   ]
+  },
+  {
+   "customer": "731059",
+   "lines": [
+    {
+     "account": "1150",
+     "credit_cents": 0,
+     "debit_cents": 122016
+    },
+    {
+     "account": "4010",
+     "credit_cents": 122016,
+     "debit_cents": 0
+    },
+    {
+     "account": "2200",
+     "credit_cents": 0,
+     "debit_cents": 197260
+    },
+    {
+     "account": "4000",
+     "credit_cents": 197260,
+     "debit_cents": 0
+    }
+   ]
+  },
+  {
+   "customer": "436791",
+   "lines": [
+    {
+     "account": "1150",
+     "credit_cents": 0,
+     "debit_cents": 246232
+    },
+    {
+     "account": "4010",
+     "credit_cents": 246232,
+     "debit_cents": 0
+    },
+    {
+     "account": "2200",
+     "credit_cents": 0,
+     "debit_cents": 197260
+    },
+    {
+     "account": "4000",
+     "credit_cents": 197260,
+     "debit_cents": 0
+    }
+   ]
+  },
+  {
+   "customer": "286595",
+   "lines": [
+    {
+     "account": "1150",
+     "credit_cents": 0,
+     "debit_cents": 672048
+    },
+    {
+     "account": "4010",
+     "credit_cents": 672048,
+     "debit_cents": 0
+    },
+    {
+     "account": "2200",
+     "credit_cents": 0,
+     "debit_cents": 197260
+    },
+    {
+     "account": "4000",
+     "credit_cents": 197260,
+     "debit_cents": 0
+    }
+   ]
+  },
+  {
+   "customer": "963044",
+   "lines": [
+    {
+     "account": "1150",
+     "credit_cents": 0,
+     "debit_cents": 349800
+    },
+    {
+     "account": "4010",
+     "credit_cents": 349800,
+     "debit_cents": 0
+    },
+    {
+     "account": "2200",
+     "credit_cents": 0,
+     "debit_cents": 197260
+    },
+    {
+     "account": "4000",
+     "credit_cents": 197260,
+     "debit_cents": 0
+    }
+   ]
+  },
+  {
+   "customer": "142182",
+   "lines": [
+    {
+     "account": "1150",
+     "credit_cents": 0,
+     "debit_cents": 574136
+    },
+    {
+     "account": "4010",
+     "credit_cents": 574136,
+     "debit_cents": 0
+    },
+    {
+     "account": "2200",
+     "credit_cents": 0,
+     "debit_cents": 197260
+    },
+    {
+     "account": "4000",
+     "credit_cents": 197260,
+     "debit_cents": 0
+    }
+   ]
+  },
+  {
+   "customer": "620310",
+   "lines": [
+    {
+     "account": "1150",
+     "credit_cents": 0,
+     "debit_cents": 303192
+    },
+    {
+     "account": "4010",
+     "credit_cents": 303192,
+     "debit_cents": 0
+    },
+    {
+     "account": "2200",
+     "credit_cents": 0,
+     "debit_cents": 197260
+    },
+    {
+     "account": "4000",
+     "credit_cents": 197260,
+     "debit_cents": 0
+    }
+   ]
+  },
+  {
+   "customer": "879513",
+   "lines": [
+    {
+     "account": "1150",
+     "credit_cents": 0,
+     "debit_cents": 209160
+    },
+    {
+     "account": "4010",
+     "credit_cents": 209160,
+     "debit_cents": 0
+    },
+    {
+     "account": "2200",
+     "credit_cents": 0,
+     "debit_cents": 197260
+    },
+    {
+     "account": "4000",
+     "credit_cents": 197260,
+     "debit_cents": 0
+    }
+   ]
+  },
+  {
+   "customer": "654552",
+   "lines": [
+    {
+     "account": "1150",
+     "credit_cents": 0,
+     "debit_cents": 272352
+    },
+    {
+     "account": "4010",
+     "credit_cents": 272352,
+     "debit_cents": 0
+    },
+    {
+     "account": "2200",
+     "credit_cents": 0,
+     "debit_cents": 295890
+    },
+    {
+     "account": "4000",
+     "credit_cents": 295890,
+     "debit_cents": 0
+    },
+    {
+     "account": "1160",
+     "credit_cents": 0,
+     "debit_cents": 291780
+    },
+    {
+     "account": "2200",
+     "credit_cents": 291780,
+     "debit_cents": 0
+    }
+   ]
+  },
+  {
+   "customer": "232251",
+   "lines": [
+    {
+     "account": "1150",
+     "credit_cents": 0,
+     "debit_cents": 140532
+    },
+    {
+     "account": "4010",
+     "credit_cents": 140532,
+     "debit_cents": 0
+    },
+    {
+     "account": "2200",
+     "credit_cents": 0,
+     "debit_cents": 295890
+    },
+    {
+     "account": "4000",
+     "credit_cents": 295890,
+     "debit_cents": 0
+    },
+    {
+     "account": "1160",
+     "credit_cents": 0,
+     "debit_cents": 291780
+    },
+    {
+     "account": "2200",
+     "credit_cents": 291780,
+     "debit_cents": 0
+    }
+   ]
+  },
+  {
+   "customer": "507826",
+   "lines": [
+    {
+     "account": "1150",
+     "credit_cents": 0,
+     "debit_cents": 478230
+    },
+    {
+     "account": "4010",
+     "credit_cents": 478230,
+     "debit_cents": 0
+    },
+    {
+     "account": "2200",
+     "credit_cents": 0,
+     "debit_cents": 295890
+    },
+    {
+     "account": "4000",
+     "credit_cents": 295890,
+     "debit_cents": 0
+    },
+    {
+     "account": "1160",
+     "credit_cents": 0,
+     "debit_cents": 291780
+    },
+    {
+     "account": "2200",
+     "credit_cents": 291780,
+     "debit_cents": 0
+    }
+   ]
+  },
+  {
+   "customer": "553102",
+   "lines": [
+    {
+     "account": "1150",
+     "credit_cents": 0,
+     "debit_cents": 145392
+    },
+    {
+     "account": "4010",
+     "credit_cents": 145392,
+     "debit_cents": 0
+    },
+    {
+     "account": "2200",
+     "credit_cents": 0,
+     "debit_cents": 295890
+    },
+    {
+     "account": "4000",
+     "credit_cents": 295890,
+     "debit_cents": 0
+    },
+    {
+     "account": "1160",
+     "credit_cents": 0,
+     "debit_cents": 291780
+    },
+    {
+     "account": "2200",
+     "credit_cents": 291780,
+     "debit_cents": 0
+    }
+   ]
+  },
+  {
+   "customer": "300468",
+   "lines": [
+    {
+     "account": "1150",
+     "credit_cents": 0,
+     "debit_cents": 194904
+    },
+    {
+     "account": "4010",
+     "credit_cents": 194904,
+     "debit_cents": 0
+    },
+    {
+     "account": "2200",
+     "credit_cents": 0,
+     "debit_cents": 295890
+    },
+    {
+     "account": "4000",
+     "credit_cents": 295890,
+     "debit_cents": 0
+    },
+    {
+     "account": "1160",
+     "credit_cents": 0,
+     "debit_cents": 291780
+    },
+    {
+     "account": "2200",
+     "credit_cents": 291780,
+     "debit_cents": 0
+    }
+   ]
+  },
+  {
+   "customer": "561562",
+   "lines": [
+    {
+     "account": "1150",
+     "credit_cents": 0,
+     "debit_cents": 249654
+    },
+    {
+     "account": "4010",
+     "credit_cents": 249654,
+     "debit_cents": 0
+    },
+    {
+     "account": "2200",
+     "credit_cents": 0,
+     "debit_cents": 295890
+    },
+    {
+     "account": "4000",
+     "credit_cents": 295890,
+     "debit_cents": 0
+    },
+    {
+     "account": "1160",
+     "credit_cents": 0,
+     "debit_cents": 291780
+    },
+    {
+     "account": "2200",
+     "credit_cents": 291780,
+     "debit_cents": 0
+    }
+   ]
+  },
+  {
+   "customer": "730965",
+   "lines": [
+    {
+     "account": "1150",
+     "credit_cents": 0,
+     "debit_cents": 456822
+    },
+    {
+     "account": "4010",
+     "credit_cents": 456822,
+     "debit_cents": 0
+    },
+    {
+     "account": "2200",
+     "credit_cents": 0,
+     "debit_cents": 295890
+    },
+    {
+     "account": "4000",
+     "credit_cents": 295890,
+     "debit_cents": 0
+    },
+    {
+     "account": "1160",
+     "credit_cents": 0,
+     "debit_cents": 291780
+    },
+    {
+     "account": "2200",
+     "credit_cents": 291780,
+     "debit_cents": 0
+    }
+   ]
+  },
+  {
+   "customer": "856042",
+   "lines": [
+    {
+     "account": "1150",
+     "credit_cents": 0,
+     "debit_cents": 22044
+    },
+    {
+     "account": "4010",
+     "credit_cents": 22044,
+     "debit_cents": 0
+    },
+    {
+     "account": "2200",
+     "credit_cents": 0,
+     "debit_cents": 295890
+    },
+    {
+     "account": "4000",
+     "credit_cents": 295890,
+     "debit_cents": 0
+    },
+    {
+     "account": "1160",
+     "credit_cents": 0,
+     "debit_cents": 291780
+    },
+    {
+     "account": "2200",
+     "credit_cents": 291780,
+     "debit_cents": 0
+    }
+   ]
+  },
+  {
+   "customer": "676664",
+   "lines": [
+    {
+     "account": "1150",
+     "credit_cents": 0,
+     "debit_cents": 275352
+    },
+    {
+     "account": "4010",
+     "credit_cents": 275352,
+     "debit_cents": 0
+    },
+    {
+     "account": "2200",
+     "credit_cents": 0,
+     "debit_cents": 295890
+    },
+    {
+     "account": "4000",
+     "credit_cents": 295890,
+     "debit_cents": 0
+    },
+    {
+     "account": "1160",
+     "credit_cents": 0,
+     "debit_cents": 291780
+    },
+    {
+     "account": "2200",
+     "credit_cents": 291780,
+     "debit_cents": 0
+    }
+   ]
+  },
+  {
+   "customer": "941670",
+   "lines": [
+    {
+     "account": "1150",
+     "credit_cents": 0,
+     "debit_cents": 356082
+    },
+    {
+     "account": "4010",
+     "credit_cents": 356082,
+     "debit_cents": 0
+    },
+    {
+     "account": "2200",
+     "credit_cents": 0,
+     "debit_cents": 295890
+    },
+    {
+     "account": "4000",
+     "credit_cents": 295890,
+     "debit_cents": 0
+    },
+    {
+     "account": "1160",
+     "credit_cents": 0,
+     "debit_cents": 291780
+    },
+    {
+     "account": "2200",
+     "credit_cents": 291780,
+     "debit_cents": 0
+    }
+   ]
+  },
+  {
+   "customer": "437384",
+   "lines": [
+    {
+     "account": "1150",
+     "credit_cents": 0,
+     "debit_cents": 432000
+    },
+    {
+     "account": "4010",
+     "credit_cents": 432000,
+     "debit_cents": 0
+    },
+    {
+     "account": "2200",
+     "credit_cents": 0,
+     "debit_cents": 394521
+    },
+    {
+     "account": "4000",
+     "credit_cents": 394521,
+     "debit_cents": 0
+    },
+    {
+     "account": "1160",
+     "credit_cents": 0,
+     "debit_cents": 389042
+    },
+    {
+     "account": "2200",
+     "credit_cents": 389042,
+     "debit_cents": 0
+    }
+   ]
+  },
+  {
+   "customer": "240793",
+   "lines": [
+    {
+     "account": "1150",
+     "credit_cents": 0,
+     "debit_cents": 119785
+    },
+    {
+     "account": "4010",
+     "credit_cents": 119785,
+     "debit_cents": 0
+    },
+    {
+     "account": "2200",
+     "credit_cents": 0,
+     "debit_cents": 394521
+    },
+    {
+     "account": "4000",
+     "credit_cents": 394521,
+     "debit_cents": 0
+    },
+    {
+     "account": "1160",
+     "credit_cents": 0,
+     "debit_cents": 389042
+    },
+    {
+     "account": "2200",
+     "credit_cents": 389042,
+     "debit_cents": 0
+    }
+   ]
+  },
+  {
+   "customer": "639373",
+   "lines": [
+    {
+     "account": "1150",
+     "credit_cents": 0,
+     "debit_cents": 1224320
+    },
+    {
+     "account": "4010",
+     "credit_cents": 1224320,
+     "debit_cents": 0
+    },
+    {
+     "account": "2200",
+     "credit_cents": 0,
+     "debit_cents": 394521
+    },
+    {
+     "account": "4000",
+     "credit_cents": 394521,
+     "debit_cents": 0
+    },
+    {
+     "account": "1160",
+     "credit_cents": 0,
+     "debit_cents": 389042
+    },
+    {
+     "account": "2200",
+     "credit_cents": 389042,
+     "debit_cents": 0
+    }
+   ]
+  },
+  {
+   "customer": "335780",
+   "lines": [
+    {
+     "account": "1150",
+     "credit_cents": 0,
+     "debit_cents": 298548
+    },
+    {
+     "account": "4010",
+     "credit_cents": 298548,
+     "debit_cents": 0
+    },
+    {
+     "account": "2200",
+     "credit_cents": 0,
+     "debit_cents": 394521
+    },
+    {
+     "account": "4000",
+     "credit_cents": 394521,
+     "debit_cents": 0
+    },
+    {
+     "account": "1160",
+     "credit_cents": 0,
+     "debit_cents": 389042
+    },
+    {
+     "account": "2200",
+     "credit_cents": 389042,
+     "debit_cents": 0
+    }
+   ]
+  },
+  {
+   "customer": "188999",
+   "lines": [
+    {
+     "account": "1150",
+     "credit_cents": 0,
+     "debit_cents": 316164
+    },
+    {
+     "account": "4010",
+     "credit_cents": 316164,
+     "debit_cents": 0
+    },
+    {
+     "account": "2200",
+     "credit_cents": 0,
+     "debit_cents": 394521
+    },
+    {
+     "account": "4000",
+     "credit_cents": 394521,
+     "debit_cents": 0
+    },
+    {
+     "account": "1160",
+     "credit_cents": 0,
+     "debit_cents": 389042
+    },
+    {
+     "account": "2200",
+     "credit_cents": 389042,
+     "debit_cents": 0
+    }
+   ]
+  },
+  {
+   "customer": "148565",
+   "lines": [
+    {
+     "account": "1150",
+     "credit_cents": 0,
+     "debit_cents": 89110
+    },
+    {
+     "account": "4010",
+     "credit_cents": 89110,
+     "debit_cents": 0
+    },
+    {
+     "account": "2200",
+     "credit_cents": 0,
+     "debit_cents": 394521
+    },
+    {
+     "account": "4000",
+     "credit_cents": 394521,
+     "debit_cents": 0
+    },
+    {
+     "account": "1160",
+     "credit_cents": 0,
+     "debit_cents": 389042
+    },
+    {
+     "account": "2200",
+     "credit_cents": 389042,
+     "debit_cents": 0
+    }
+   ]
+  },
+  {
+   "customer": "314334",
+   "lines": [
+    {
+     "account": "1150",
+     "credit_cents": 0,
+     "debit_cents": 41570
+    },
+    {
+     "account": "4010",
+     "credit_cents": 41570,
+     "debit_cents": 0
+    },
+    {
+     "account": "2200",
+     "credit_cents": 0,
+     "debit_cents": 394521
+    },
+    {
+     "account": "4000",
+     "credit_cents": 394521,
+     "debit_cents": 0
+    },
+    {
+     "account": "1160",
+     "credit_cents": 0,
+     "debit_cents": 389042
+    },
+    {
+     "account": "2200",
+     "credit_cents": 389042,
+     "debit_cents": 0
+    }
+   ]
+  },
+  {
+   "customer": "810234",
+   "lines": [
+    {
+     "account": "1150",
+     "credit_cents": 0,
+     "debit_cents": 156540
+    },
+    {
+     "account": "4010",
+     "credit_cents": 156540,
+     "debit_cents": 0
+    },
+    {
+     "account": "2200",
+     "credit_cents": 0,
+     "debit_cents": 394521
+    },
+    {
+     "account": "4000",
+     "credit_cents": 394521,
+     "debit_cents": 0
+    },
+    {
+     "account": "1160",
+     "credit_cents": 0,
+     "debit_cents": 389042
+    },
+    {
+     "account": "2200",
+     "credit_cents": 389042,
+     "debit_cents": 0
+    }
+   ]
+  },
+  {
+   "customer": "260381",
+   "lines": [
+    {
+     "account": "1150",
+     "credit_cents": 0,
+     "debit_cents": 12800
+    },
+    {
+     "account": "4010",
+     "credit_cents": 12800,
+     "debit_cents": 0
+    },
+    {
+     "account": "2200",
+     "credit_cents": 0,
+     "debit_cents": 263014
+    },
+    {
+     "account": "4000",
+     "credit_cents": 263014,
+     "debit_cents": 0
+    },
+    {
+     "account": "1160",
+     "credit_cents": 0,
+     "debit_cents": 26028
+    },
+    {
+     "account": "2200",
+     "credit_cents": 26028,
+     "debit_cents": 0
+    }
+   ]
+  },
+  {
+   "customer": "839653",
+   "lines": [
+    {
+     "account": "2200",
+     "credit_cents": 0,
+     "debit_cents": 263014
+    },
+    {
+     "account": "4000",
+     "credit_cents": 263014,
+     "debit_cents": 0
+    },
+    {
+     "account": "1160",
+     "credit_cents": 0,
+     "debit_cents": 26028
+    },
+    {
+     "account": "2200",
+     "credit_cents": 26028,
+     "debit_cents": 0
+    }
+   ]
+  }
+ ],
+ "period": "2026-09",
+ "totals": {
+  "actual_usage_net_cents": 8217097,
+  "contract_asset_reclass_cents": 6082192,
+  "expected_platform_revenue_cents": 8613696,
+  "expected_usage_net_cents": 8217097,
+  "overbilled_cents": 0,
+  "platform_revenue_adj_cents": 8613696,
+  "underbilled_cents": 0,
+  "usage_revenue_adj_cents": 8217097
+ },
+ "unverified": {
+  "pa_676b6b455e0887": {
+   "scenario_by_customer_cents": {
+    "142182": 0,
+    "148565": 0,
+    "186097": 0,
+    "188999": 0,
+    "232251": 0,
+    "240793": 0,
+    "260381": 0,
+    "286595": 0,
+    "300468": 0,
+    "314334": 0,
+    "335780": 0,
+    "436791": 0,
+    "437384": 0,
+    "477694": 0,
+    "507826": 0,
+    "553102": 0,
+    "561562": 0,
+    "620310": 0,
+    "639373": 0,
+    "654552": 0,
+    "676664": 0,
+    "730965": 0,
+    "731059": 0,
+    "810234": 0,
+    "839653": 0,
+    "856042": 0,
+    "866587": 0,
+    "879513": 0,
+    "941670": 0,
+    "963044": 0
+   },
+   "scenario_max_cents": 0,
+   "scenario_min_cents": 0,
+   "units": 0
+  }
+ },
+ "usage_controls": {
+  "batch_mismatches": 0,
+  "duplicates_excluded": 1,
+  "raw_rows": 1925,
+  "unique_records": 1924
+ }
+}

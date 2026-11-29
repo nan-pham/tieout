@@ -1,103 +1,164 @@
-import { ArrowRight, CheckCircle2, Download, ShieldAlert } from 'lucide-react';
+import { ArrowDown, ArrowRight, ArrowUp, ArrowUpRight, BookOpen, Check, CheckCircle2, Circle, CircleDot, Download, FileMinus2, FilePlus2, FileText, ShieldAlert, ShieldQuestion } from 'lucide-react';
 import type { Ctx } from '../../App';
-import { fmtUSD } from '../../engine/util';
-import { Btn, Card, Link, Money, PageHead, Pill, Stat, classLabel, classTone, kindTone } from '../kit';
+import type { Finding } from '../../engine/findings';
+import { fmtInt, fmtUSD } from '../../engine/util';
+import { Avatar, Btn, Money, Pill, cx, largestFirst, useToast } from '../kit';
+import { needsApproval } from './Findings';
+import { reviewerName } from '../decisions';
 import { exportWorkpaper } from '../export';
+
+const short = (n?: string) => (n ?? 'Unverified workspace').replace(/, Inc\.$/, '');
 
 export default function Overview({ ctx }: { ctx: Ctx }) {
   const { r, independent } = ctx;
+  const toast = useToast();
   const t = r.totals;
-  const M = r.month.label;
-  const plat = r.customers.reduce((a, c) => {
-    const cmp = c.platform.comparisons.filter((x) => !x.expected.laterService);
-    a.exp += cmp.reduce((s, x) => s + x.expected.cents, 0) + c.platform.additionalCharges.reduce((s, x) => s + x.cents, 0);
-    a.act += cmp.reduce((s, x) => s + (x.actual?.cents ?? 0), 0) + c.platform.additionalCharges.reduce((s, x) => s + x.billedCents, 0);
-    return a;
-  }, { exp: 0, act: 0 });
-  const usageExp = t.expectedUsageCents, usageAct = t.billedUsageNetCents;
+  const M = r.month.longLabel.split(' ')[0];
   const errors = r.findings.filter((f) => f.classification === 'error');
   const investigate = r.findings.filter((f) => f.classification === 'needs_info');
   const valid = r.findings.filter((f) => f.classification === 'valid');
-  const ctl = { pass: r.controls.filter((c) => c.status === 'pass').length, exc: r.controls.filter((c) => c.status === 'fail' || c.status === 'warn').length };
-  const underN = errors.filter((f) => f.billingImpactCents > 0).length, overN = errors.filter((f) => f.billingImpactCents < 0).length;
+  const ctlPass = r.controls.filter((c) => c.status === 'pass' || c.status === 'info').length;
+  const custUnder = new Set(errors.filter((f) => f.billingImpactCents > 0).map((f) => f.customer?.nsId)).size;
+  const custOver = new Set(errors.filter((f) => f.billingImpactCents < 0).map((f) => f.customer?.nsId)).size;
+  const needApproval = r.findings.filter((f) => f.billingDocIds.length > 0 || f.jeIds.length > 0);
+  const approvedN = needApproval.filter((f) => ctx.decisions[f.id]?.status === 'approved').length;
+  const exported = !!ctx.decisions['export:workpaper'];
+  const allApproved = approvedN === needApproval.length;
+  const firstPending = [...needApproval].filter((f) => ctx.decisions[f.id]?.status !== 'approved').sort((a, b) => Math.abs(b.billingImpactCents) + Math.abs(b.revenueImpactCents) - Math.abs(a.billingImpactCents) - Math.abs(a.revenueImpactCents))[0];
+  const steps = [
+    { label: 'Review', state: 'done' },
+    { label: 'Approve', state: allApproved ? 'done' : 'current' },
+    { label: 'Export', state: exported && allApproved ? 'done' : allApproved ? 'current' : 'todo' },
+  ] as const;
+  const progress = (1 + approvedN / Math.max(1, needApproval.length) + (exported && allApproved ? 1 : 0)) / 3;
+  const owners = [...new Set(investigate.flatMap((f) => f.actions.map((a) => a.team)).filter((x) => x !== 'Billing'))];
+  const { setDecision } = ctx;
   const revTotal = t.usageRevenueAdjCents + t.platformRevenueAdjCents;
-  const unv = r.unverified[0];
+  const revParts = [{ label: 'Usage', cents: t.usageRevenueAdjCents, bar: 'bg-accent' }, { label: 'Platform', cents: t.platformRevenueAdjCents, bar: 'bg-accent/40' }];
+  const hr = new Date().getHours();
+  const greeting = hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening';
+  const isApproved = (f: Finding) => ctx.decisions[f.id]?.status === 'approved';
+  const M2 = r.month.label;
+  const inv = r.billingDocs.filter((d) => d.type === 'Supplemental invoice'), crd = r.billingDocs.filter((d) => d.type === 'Credit note');
+  const fOf = (id: string) => r.findings.find((f) => f.id === id)!;
+  const groups = [
+    { key: 'inv', title: `Issue ${inv.length} Invoice${inv.length === 1 ? '' : 's'}`, sub: `${fmtUSD(inv.reduce((s, d) => s + d.amountCents, 0))} to bill · ${r.month.nextLabel} issue date`, icon: FilePlus2, tone: 'bg-teal-wash text-teal', approvable: true,
+      items: largestFirst(inv, (d) => d.amountCents, (d) => d.id).map((d) => ({ key: d.id, f: fOf(d.findingId), sub: fOf(d.findingId).label, amount: fmtUSD(d.amountCents) })) },
+    { key: 'je', title: `Post ${r.journalEntries.length} Entr${r.journalEntries.length === 1 ? 'y' : 'ies'}`, sub: `Revenue ${fmtUSD(t.usageRevenueAdjCents + t.platformRevenueAdjCents, { sign: true })} · posts to ${r.month.glPeriod}`, icon: BookOpen, tone: 'bg-accent-wash text-accent', approvable: true,
+      items: largestFirst(r.journalEntries, (j) => j.lines.reduce((s, l) => s + l.debitCents, 0), (j) => j.customer.nsId).map((j) => ({ key: j.id, f: fOf(j.findingId), sub: j.plain, amount: fmtUSD(j.lines.reduce((s, l) => s + l.debitCents, 0)) })) },
+    ...(crd.length ? [{ key: 'crd', title: `Issue ${crd.length} Credit Note${crd.length === 1 ? '' : 's'}`, sub: `${fmtUSD(crd.reduce((s, d) => s + d.amountCents, 0))} to credit · linked to the original invoice`, icon: FileMinus2, tone: 'bg-amber-wash text-amber', approvable: true,
+      items: largestFirst(crd, (d) => d.amountCents, (d) => d.id).map((d) => ({ key: d.id, f: fOf(d.findingId), sub: fOf(d.findingId).label, amount: fmtUSD(d.amountCents) })) }] : []),
+    ...(investigate.length ? [{ key: 'ask', title: `Waiting on ${owners.join(' and ') || 'Others'}`, sub: 'Not in totals until resolved', icon: ShieldQuestion, tone: 'bg-blue-wash text-blue', approvable: false,
+      items: investigate.map((f) => ({ key: f.id, f, sub: f.action.label, amount: f.conditional ? `Up to ${fmtUSD(f.conditional.maxCents)}` : '' })) }] : []),
+  ];
 
   return (
-    <div>
-      <PageHead
-        title={`${r.month.longLabel} billing review`}
-        sub={<>Contract terms and validated usage recalculated for all {r.customers.length} customers, compared with Stripe billing and the NetSuite ledger as of the close cutoff. Every number links to its source.</>}
-        right={<Btn kind="primary" onClick={() => exportWorkpaper(ctx)}><Download size={15} /> Export workpaper (.xlsx)</Btn>}
-      />
-
-      <div className="flex flex-wrap gap-2 mb-5">
-        {independent && (independent.mismatches.length === 0
-          ? <Pill t="green"><CheckCircle2 size={13} /> Independent recalculation agrees — {independent.checked} values, $0.00 difference</Pill>
-          : <Pill t="red"><ShieldAlert size={13} /> Independent recalculation: {independent.mismatches.length} differences</Pill>)}
-        <Link to="/controls"><Pill t={ctl.exc ? 'amber' : 'green'}>{ctl.pass} controls pass · {ctl.exc} need attention</Pill></Link>
-        <Pill t="gray">{r.usageValidation.uniqueRecords.toLocaleString()} usage records · {r.loaded.orders.length + r.loaded.amendments.length} contracts · {r.loaded.tables['stripe_invoices.csv'].length} invoices · {r.loaded.tables['netsuite_gl_detail.csv'].length} GL lines</Pill>
-      </div>
-
-      <div className="grid grid-cols-4 gap-3 mb-6">
-        <Stat t="red" label={`Underbilled · ${M} service`} value={<span className="num">{fmtUSD(t.underbilledCents)}</span>} sub={`${underN} customers · supplemental invoices`} />
-        <Stat t="amber" label={`Overbilled · ${M} service`} value={<span className="num">{fmtUSD(t.overbilledCents)}</span>} sub={`${overN} customer · credit note`} />
-        <Stat t="purple" label={`${M} revenue change`} value={<span className="num">{fmtUSD(revTotal, { sign: true })}</span>} sub={<>Usage {fmtUSD(t.usageRevenueAdjCents, { sign: true })} · Platform {fmtUSD(t.platformRevenueAdjCents, { sign: true })} · {r.journalEntries.length} entries</>} />
-        <Stat t="blue" label="Unverified usage · not in totals" value={<span className="num">{unv ? `${unv.units.toLocaleString()} runs` : '—'}</span>} sub={unv ? `Conditional: ${fmtUSD(0)} – ${fmtUSD(unv.maxCents)} pending ownership` : 'None'} />
-      </div>
-
-      <div className="grid grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] gap-5 mb-5">
-        <Card title={<>1 · What should we have billed for {M} service?</>} sub="Platform and usage shown separately. Platform compares the invoices whose billing period covers October; revenue is a separate check." right={<Link to="/billing" className="text-[13px] flex items-center gap-1">All customers <ArrowRight size={14} /></Link>}>
-          <table className="tbl">
-            <thead><tr><th></th><th className="r">Should have billed</th><th className="r">Billed (net)</th><th className="r">Difference</th></tr></thead>
-            <tbody>
-              <tr><td className="w-[44%]">Platform invoices covering {M}</td><td className="r"><Money c={plat.exp} /></td><td className="r"><Money c={plat.act} /></td><td className="r"><Money c={plat.exp - plat.act} sign dim0 /></td></tr>
-              <tr><td>Usage overage for {M}<div className="text-ink-3 text-[12px]">net of approved concessions</div></td><td className="r"><Money c={usageExp} /></td><td className="r"><Money c={usageAct} /></td><td className="r"><Money c={usageExp - usageAct} sign dim0 /></td></tr>
-              <tr className="font-semibold"><td>Total</td><td className="r"><Money c={plat.exp + usageExp} /></td><td className="r"><Money c={plat.act + usageAct} /></td><td className="r"><Money c={plat.exp + usageExp - plat.act - usageAct} sign /></td></tr>
-            </tbody>
-          </table>
-          <p className="text-[12.5px] text-ink-3 mt-3">Net difference {fmtUSD(plat.exp + usageExp - plat.act - usageAct)} = {fmtUSD(t.underbilledCents)} underbilled − {fmtUSD(t.overbilledCents)} overbilled. Underbilling and overbilling are corrected separately — never netted across customers.</p>
-          <div className="mt-4 pt-4 border-t border-line">
-            <div className="text-[12px] font-semibold uppercase tracking-wide text-ink-3 mb-2">{M} revenue (separate from billing)</div>
-            <table className="tbl">
-              <thead><tr><th></th><th className="r">Should be</th><th className="r">Booked</th><th className="r">Adjust</th></tr></thead>
-              <tbody>
-                <tr><td>Platform · days/365</td><td className="r"><Money c={t.expectedPlatformRevenueCents} /></td><td className="r"><Money c={t.bookedPlatformRevenueCents} /></td><td className="r"><Money c={t.platformRevenueAdjCents} sign dim0 /></td></tr>
-                <tr><td>Usage · accrual</td><td className="r"><Money c={t.expectedUsageCents} /></td><td className="r"><Money c={t.bookedUsageRevenueCents} /></td><td className="r"><Money c={t.usageRevenueAdjCents} sign dim0 /></td></tr>
-              </tbody>
-            </table>
-          </div>
-        </Card>
-
-        <Card title="2 · Which differences need action?" sub="Each finding is classified, sized, and routed to the team that acts on it." right={<Link to="/findings" className="text-[13px] flex items-center gap-1">Findings <ArrowRight size={14} /></Link>}>
-          <div className="space-y-1.5">
-            {[...errors, ...investigate].map((f) => (
-              <a key={f.id} href={`#/findings/${f.id}`} className="flex items-start gap-3 p-2.5 -mx-2.5 rounded-ctl hover:bg-surface-3">
-                <span className="num text-ink-3 text-[12px] mt-0.5 w-9">{f.id}</span>
-                <div className="flex-1 min-w-0">
-                  <div className="font-medium truncate">{f.customer?.name ?? 'Unverified workspace'}</div>
-                  <div className="text-ink-2 text-[12.5px] truncate">{f.title}</div>
-                  <div className="mt-1"><Pill t={kindTone[f.kind]}>{f.kind}</Pill></div>
-                </div>
-                <div className="text-right text-[12.5px]">
-                  {f.conditional ? <span className="text-blue">conditional</span> : <><div><Money c={f.billingImpactCents} sign /></div><div className="text-ink-3">rev <Money c={f.revenueImpactCents} sign dim0 /></div></>}
-                </div>
-              </a>
-            ))}
-          </div>
-          <div className="mt-3 pt-3 border-t border-line text-[12.5px] text-ink-2">
-            <Pill t={classTone.valid}>{classLabel.valid}</Pill> <span className="ml-1">{valid.length} differences explained — {valid.map((f) => f.customer?.name.replace(', Inc.', '')).join(', ')}. No action, kept on record so nobody “fixes” them twice.</span>
-          </div>
-        </Card>
-      </div>
-
-      <Card title="3 · How do we catch this next month?" sub="The same workflow reruns on next month's files; these are the checks that found October's issues." right={<Link to="/next" className="text-[13px] flex items-center gap-1">Next-month plan <ArrowRight size={14} /></Link>}>
-        <div className="grid grid-cols-3 gap-4 text-[13px]">
-          <div><div className="font-semibold mb-1">Root causes this month</div><ul className="list-disc ml-4 text-ink-2 space-y-0.5">{[...errors, ...investigate].map((f) => <li key={f.id}>{f.rule} <span className="text-ink-3">({f.customer?.name.replace(', Inc.', '') ?? 'unassigned'})</span></li>)}</ul></div>
-          <div><div className="font-semibold mb-1">Rerun</div><p className="text-ink-2">Drop next month's export folder on <Link to="/load">Run a review</Link>. Terms are re-read from the PDFs, usage is re-validated against batch controls, and every check below runs again. Nothing is hard-coded to October.</p></div>
-          <div><div className="font-semibold mb-1">Carry-forward</div><p className="text-ink-2">{r.nextRun.length} items to confirm in the next billing run — {r.billingDocs.length} proposed billing documents and {r.followUps.filter((f) => f.team === 'Billing').length} configuration fixes.</p></div>
+    <div className="max-w-[1120px]">
+      <div className="flex items-start justify-between gap-6">
+        <div className="flex-1 min-w-0">
+          <div className="text-[14px] text-ink-3 mb-1">{greeting}, {reviewerName().split(' ')[0]}</div>
+          <h1 className="text-[30px] font-semibold tracking-[-0.02em] leading-tight">{needApproval.length} correction{needApproval.length === 1 ? '' : 's'} needed this period</h1>
+          <p className="text-ink-2 mt-1.5 text-[14px] flex items-center flex-wrap gap-x-1.5">
+            {investigate.length > 0 && <><span>{investigate.length} item{investigate.length > 1 ? 's' : ''} waiting on {owners.join(' and ') || 'another team'}</span><span className="text-ink-3">·</span></>}
+            <span>{valid.length} difference{valid.length === 1 ? '' : 's'} explained</span>
+            {independent && <><span className="text-ink-3">·</span>{independent.mismatches.length === 0
+              ? <a href="#/controls" title={`Independent recalculation: ${independent.checked} values, $0.00 difference`} className="inline-flex items-center gap-1 hover:text-accent"><CheckCircle2 size={14} className="text-green" /> Ties out</a>
+              : <a href="#/controls" className="inline-flex items-center gap-1 text-red hover:underline"><ShieldAlert size={14} /> {independent.mismatches.length} differences</a>}</>}
+            <span className="text-ink-3">·</span>
+            <a href="#/controls" className="hover:text-accent">{ctlPass} of {r.controls.length} controls pass</a>
+          </p>
         </div>
-      </Card>
+        <div className="flex items-center gap-2 shrink-0 mt-1">
+          <Btn onClick={() => { window.location.hash = '/report'; }}><FileText size={15} /> Findings Report</Btn>
+          {allApproved && <Btn onClick={() => { exportWorkpaper(ctx); setDecision('export:workpaper', { status: 'confirmed', by: reviewerName(), at: new Date().toISOString() }); }}><Download size={15} /> Export Workpaper</Btn>}
+          {!allApproved && firstPending && <Btn kind="primary" onClick={() => { window.location.hash = `/findings/${firstPending.id}`; }}>Review {needApproval.length - approvedN} Correction{needApproval.length - approvedN === 1 ? '' : 's'} <ArrowRight size={15} /></Btn>}
+        </div>
+      </div>
+
+      <div className="grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] gap-4 mt-6">
+        <div className="bg-surface rounded-card shadow-sh1 px-5 py-4">
+          <div className="flex justify-between text-[13px] text-ink-2"><span>Billing to Correct</span><a href="#/close" className="hover:text-accent flex items-center gap-1">{r.billingDocs.length} documents <ArrowUpRight size={14} /></a></div>
+          <div className="grid grid-cols-2 gap-3 mt-2">
+            <a href="#/findings?filter=under" className="group rounded-ctl -mx-2 px-2 py-1 hover:bg-surface-2">
+              <div className="text-[13px] text-teal">To bill · {custUnder} customer{custUnder === 1 ? '' : 's'} underbilled</div>
+              <Money c={t.underbilledCents} className="text-[30px] font-semibold tracking-[-0.02em] leading-tight group-hover:text-accent-ink block" />
+            </a>
+            <a href="#/findings?filter=over" className="group rounded-ctl -mx-2 px-2 py-1 hover:bg-surface-2">
+              <div className="text-[13px] text-amber">To credit · {custOver} customer{custOver === 1 ? '' : 's'} overbilled</div>
+              <Money c={t.overbilledCents} className="text-[30px] font-semibold tracking-[-0.02em] leading-tight group-hover:text-accent-ink block" />
+            </a>
+          </div>
+          <div className="flex h-1.5 rounded-full overflow-hidden gap-0.5 mt-3">
+            <div className="bg-teal/70" style={{ flex: t.underbilledCents || 0.0001 }} />
+            <div className="bg-amber/60" style={{ flex: t.overbilledCents || 0.0001 }} />
+          </div>
+        </div>
+        <a href="#/close" className="group bg-surface rounded-card shadow-sh1 px-5 py-4 transition hover:-translate-y-px hover:shadow-[0_4px_14px_rgba(16,16,24,0.08),0_0_0_1px_rgba(85,56,217,0.25)]">
+          <div className="flex justify-between text-[13px] text-ink-2"><span>Revenue</span><span className="flex items-center gap-1 group-hover:text-accent">{r.journalEntries.length} entries <ArrowUpRight size={14} /></span></div>
+          <div className="flex items-baseline gap-2 mt-2">
+            {revTotal !== 0 && (revTotal > 0 ? <ArrowUp size={24} strokeWidth={2.5} className="text-accent self-center" /> : <ArrowDown size={24} strokeWidth={2.5} className="text-accent self-center" />)}
+            <Money c={Math.abs(revTotal)} className="text-[30px] font-semibold tracking-[-0.02em] leading-tight" />
+            <span className="text-[13px] text-ink-3">{revTotal > 0 ? 'increase' : revTotal < 0 ? 'decrease' : 'no change'}</span>
+          </div>
+          <div className="flex h-1.5 rounded-full overflow-hidden gap-0.5 mt-3">
+            {revParts.map((p) => <div key={p.label} className={p.bar} style={{ flex: Math.abs(p.cents) || 0.0001 }} />)}
+          </div>
+          <div className="flex gap-4 mt-2 text-[12px] text-ink-2">
+            {revParts.map((p) => <span key={p.label} className="flex items-center gap-1.5"><span className={cx('w-2 h-2 rounded-full', p.bar)} />{p.label} <Money c={p.cents} sign className="text-ink" /></span>)}
+          </div>
+        </a>
+      </div>
+
+      <div className="bg-surface rounded-card shadow-sh1 px-5 py-3.5 mt-4 flex items-center gap-5">
+        <div className="flex items-center gap-4 text-[13px] shrink-0">
+          {steps.map((st) => (
+            <span key={st.label} className={cx('flex items-center gap-1.5', st.state === 'done' ? 'text-green' : st.state === 'current' ? 'text-ink font-medium' : 'text-ink-3')}>
+              {st.state === 'done' ? <CheckCircle2 size={15} /> : st.state === 'current' ? <CircleDot size={15} className="text-accent" /> : <Circle size={15} />}{st.label}
+            </span>
+          ))}
+        </div>
+        <div className="flex-1 h-1.5 bg-surface-3 rounded-full overflow-hidden"><div className="h-full bg-accent rounded-full transition-all" style={{ width: `${Math.max(3, progress * 100)}%` }} /></div>
+        <a href="#/findings?filter=awaiting" className="text-[13px] text-ink-2 shrink-0 hover:text-accent">{approvedN} of {needApproval.length} approved</a>
+      </div>
+
+      {allApproved ? (
+        <div className="mt-6 rounded-card bg-green-wash px-6 py-5 flex items-center gap-4">
+          <CheckCircle2 size={26} className="text-green shrink-0" />
+          <div className="flex-1"><div className="font-semibold text-[16px]">All caught up</div><div className="text-[14px] text-ink-2">Every correction is approved. Export the workpaper, the entries and the report to circulate.</div></div>
+          <Btn onClick={() => { window.location.hash = '/report'; }}><FileText size={15} /> Findings Report</Btn>
+          <Btn kind="primary" onClick={() => { exportWorkpaper(ctx); setDecision('export:workpaper', { status: 'confirmed', by: reviewerName(), at: new Date().toISOString() }); }}><Download size={15} /> Export Workpaper</Btn>
+        </div>
+      ) : null}
+
+      <div className="grid grid-cols-2 gap-4 mt-6 items-start">
+        {groups.map((g) => {
+          const pending = g.items.filter((x) => needsApproval(x.f) && !isApproved(x.f));
+          return (
+            <section key={g.key} className="bg-surface rounded-card shadow-sh1 overflow-hidden">
+              <div className="flex items-center gap-3 px-5 pt-4 pb-3">
+                <span className={cx('w-8 h-8 rounded-full grid place-items-center', g.tone)}><g.icon size={16} /></span>
+                <div className="flex-1"><div className="font-semibold">{g.title}</div><div className="text-[13px] text-ink-3">{g.sub}</div></div>
+                {g.approvable && (pending.length
+                  ? <Btn onClick={() => { const ids = pending.map((x) => x.f.id); ids.forEach((id) => setDecision(id, { status: 'approved', by: reviewerName(), at: new Date().toISOString(), note: `Approved with group: ${g.title}` })); toast({ text: <>Approved {ids.length} {ids.length === 1 ? 'item' : 'items'} · <span className="font-medium">{g.title}</span></>, undo: () => ids.forEach((id) => { setDecision(id, null); r.findings.find((x) => x.id === id)?.actions.forEach((_, i) => setDecision(`task:${id}:${i}`, null)); }) }); }}><Check size={14} /> Approve All</Btn>
+                  : <Pill t="green">Approved</Pill>)}
+              </div>
+              {g.items.map((x) => (
+                <a key={x.key} href={`#/findings/${x.f.id}`} className="flex items-center gap-3 px-5 py-2.5 border-t border-line hover:bg-surface-2">
+                  {x.f.customer ? <Avatar name={x.f.customer.name} size={26} /> : <span className="w-[26px] h-[26px] rounded-full bg-blue-wash text-blue grid place-items-center"><ShieldQuestion size={13} /></span>}
+                  <div className="min-w-0 flex-1"><div className="font-medium text-[14px] truncate">{short(x.f.customer?.name)}</div><div className="text-[12px] text-ink-2 truncate">{x.sub}</div></div>
+                  {isApproved(x.f) && <Check size={15} className="text-green" />}
+                  <span className="text-[14px] font-medium num">{x.amount.includes('$') && !x.amount.startsWith('Up') ? <>{x.amount.slice(0, x.amount.lastIndexOf('.'))}<span className="cents">{x.amount.slice(x.amount.lastIndexOf('.'))}</span></> : x.amount}</span>
+                </a>
+              ))}
+            </section>
+          );
+        })}
+      </div>
+
+      <div className="flex items-center gap-6 mt-5 text-[13px]">
+        <a href="#/findings?filter=valid" className="text-ink-2 hover:text-accent flex items-center gap-1.5"><CheckCircle2 size={15} className="text-green" /> {valid.length} differences explained — no action <ArrowRight size={14} /></a>
+        <a href="#/next" className="text-ink-2 hover:text-accent flex items-center gap-1.5">Next month: these checks now run automatically <ArrowRight size={14} /></a>
+      </div>
     </div>
   );
 }

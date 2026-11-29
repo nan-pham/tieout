@@ -14,17 +14,19 @@ export const ACCT_NAME: Record<string, string> = {
   '2200': 'Deferred platform revenue', '4000': 'Platform revenue', '4010': 'Usage revenue',
 };
 
-export interface Month { ym: string; start: string; end: string; label: string; longLabel: string; glPeriod: string; nextGlPeriod: string; days: number }
+export interface Month { ym: string; start: string; end: string; label: string; longLabel: string; glPeriod: string; nextGlPeriod: string; nextLabel: string; days: number }
 
 export function monthOf(ym: string): Month {
   const start = `${ym}-01`;
   const end = addMonths(start, 1, 1);
-  return { ym, start, end, label: monthLabel(ym), longLabel: monthLabel(ym, true), glPeriod: monthLabel(ym), nextGlPeriod: monthLabel(end.slice(0, 7)), days: daysBetween(start, end) };
+  return { ym, start, end, label: monthLabel(ym, true).split(' ')[0], longLabel: monthLabel(ym, true), glPeriod: monthLabel(ym), nextGlPeriod: monthLabel(end.slice(0, 7)), nextLabel: monthLabel(end.slice(0, 7), true).split(' ')[0], days: daysBetween(start, end) };
 }
 
 // ------------------------------------------------------------------------------------------- types
 export interface AllowanceSegment { from: string; toExcl: string; days: number; allowance: number; source: SourceRef }
 export interface UsageCalc {
+  /** false when no product account is verified to the customer for the month: usage is unknown, not zero */
+  determinable: boolean;
   units: number;
   records: number;
   byAccount: { productAccountId: string; label: string; units: number; records: number }[];
@@ -108,6 +110,8 @@ export interface UsageValidation {
   dates: number;
   batchTie: { date: string; records: number; units: number; ctlRecords: number; ctlUnits: number; ok: boolean }[];
   unmappedAccounts: string[];
+  /** usage on a mapped product account dated outside every mapping row's effective window (not attributed to anyone) */
+  outsideMappingWindow: Row[];
   zeroUnitRecords: number;
   monthRecords: number;
   monthUnits: number;
@@ -182,9 +186,13 @@ export function runCore(pkg: PackageInput): ReviewCore {
   const unmappedAccounts = [...new Set(usage.map((r) => r.product_account_id))].filter((p) => !mapped.has(p));
   const inMonth = (r: Row, m: Month) => r.service_date >= m.start && r.service_date < m.end;
   const monthUsage = usage.filter((r) => inMonth(r, month));
+  // mapping rows are date intervals (effective_to exclusive, blank = open): attribute each record by its own service date
+  const inWindow = (m: Row, day: string) => day >= m.effective_from && (!m.effective_to || day < m.effective_to);
+  const outsideMappingWindow = monthUsage.filter((r) => mapped.has(r.product_account_id)
+    && !mapping.some((m) => m.product_account_id === r.product_account_id && inWindow(m, r.service_date)));
   const usageValidation: UsageValidation = {
     rawRows: raw.length, uniqueRecords: firstById.size, exactDuplicates, conflictingDuplicates, inactive, replaced: replacedIds.size,
-    afterCutoff, dates: perDay.size, batchTie, unmappedAccounts,
+    afterCutoff, dates: perDay.size, batchTie, unmappedAccounts, outsideMappingWindow,
     zeroUnitRecords: usage.filter((r) => Number(r.units) === 0).length,
     monthRecords: monthUsage.length, monthUnits: monthUsage.reduce((s, r) => s + Number(r.units), 0),
   };
@@ -226,7 +234,8 @@ export function runCore(pkg: PackageInput): ReviewCore {
       custGl.filter((g) => g['Account Number'] === acct && g['Posting Period'] === period && pred(g)).reduce((s, g) => s + net(g), 0);
 
     // ---------------- usage
-    const recs = monthUsage.filter((r) => paIds.has(r.product_account_id));
+    const recs = monthUsage.filter((r) => pas.some((m) => m.product_account_id === r.product_account_id && inWindow(m, r.service_date)));
+    const determinable = pas.length > 0;
     const units = recs.reduce((s, r) => s + Number(r.units), 0);
     const segments: AllowanceSegment[] = [];
     {
@@ -255,7 +264,7 @@ export function runCore(pkg: PackageInput): ReviewCore {
     const approvals = L.approvals.filter((x) => x.netsuite_customer_id === nsId);
     const approved = approvals.filter((x) => x.status === 'approved' && x.component === 'usage' && x.service_month === month.ym);
     const approvedCents = approved.reduce((s, x) => s + dollarsToCents(x.amount_usd), 0);
-    const ulines = lines.filter((l) => invoices.get(l.invoice_id)!.customer_id === stripeId && l.product_id === 'prod_workflow_run' && l.period_start.slice(0, 10) === month.start);
+    const ulines = lines.filter((l) => invoices.get(l.invoice_id)!.customer_id === stripeId && l.product_id === 'prod_workflow_run' && l.period_start.slice(0, 10) >= month.start && l.period_start.slice(0, 10) < month.end);
     const invoiceLines = ulines.map((l) => {
       const inv = invoices.get(l.invoice_id)!;
       return { lineId: l.id, invoiceId: inv.id, number: inv.number, created: inv.created, status: inv.status, quantity: Number(l.quantity), unitMicros: centsDecimalToMicros(l.unit_amount_decimal), amountCents: Number(l.amount) - Number(l.discount_amount || 0), priceId: l.price_id };
@@ -275,16 +284,17 @@ export function runCore(pkg: PackageInput): ReviewCore {
     const lateRecords = firstInvoiceMs == null ? [] : recs.filter((r) => ts(r.ingested_at) > firstInvoiceMs)
       .map((r) => ({ record_id: r.record_id, service_date: r.service_date, units: Number(r.units), ingested_at: r.ingested_at }));
     const usageCalc: UsageCalc = {
-      units, records: recs.length,
-      byAccount: pas.map((p) => ({ productAccountId: p.product_account_id, label: p.account_label, units: recs.filter((r) => r.product_account_id === p.product_account_id).reduce((s, r) => s + Number(r.units), 0), records: recs.filter((r) => r.product_account_id === p.product_account_id).length })),
+      determinable, units, records: recs.length,
+      byAccount: [...new Map(pas.map((p) => [p.product_account_id, p])).values()].map((p) => ({ productAccountId: p.product_account_id, label: p.account_label, units: recs.filter((r) => r.product_account_id === p.product_account_id).reduce((s, r) => s + Number(r.units), 0), records: recs.filter((r) => r.product_account_id === p.product_account_id).length })),
       allowance: { segments, daysInMonth: month.days, numerator, value: allowanceValue, note: allowNote },
       rateMicros, rateSource, billableUnits, expectedCents, approved, approvedCents, expectedNetCents,
       invoiceLines, billedCents,
       billedUnits: invoiceLines.length ? invoiceLines.reduce((s, l) => s + l.quantity, 0) : null,
       billedRateMicros: invoiceLines.length ? invoiceLines[0].unitMicros : null,
       credits, creditedCents, actualNetCents,
-      billingDiffCents: expectedNetCents - actualNetCents,
-      accrualCents, accrualDiffCents: expectedNetCents - accrualCents,
+      // no verified product account: the difference is unknown, so no correction is supported (raised as an Investigate finding)
+      billingDiffCents: determinable ? expectedNetCents - actualNetCents : 0,
+      accrualCents, accrualDiffCents: determinable ? expectedNetCents - accrualCents : 0,
       accrualEntries: accrualRows.map((g) => ({ id: g['Internal ID'], created: g['Created At'], cents: -net(g) })),
       lateRecords,
       duplicateRecordsExcluded: exactDuplicates.filter((r) => paIds.has(r.product_account_id) && inMonth(r, month)).length,
@@ -396,7 +406,7 @@ export function runCore(pkg: PackageInput): ReviewCore {
 
     customers.push({
       nsId, sfId: a.AccountId, stripeId, name: a.AccountName, contractId, order, amendments,
-      productAccounts: pas.map((p) => ({ id: p.product_account_id, label: p.account_label })),
+      productAccounts: [...new Map(pas.map((p) => [p.product_account_id, { id: p.product_account_id, label: p.account_label }])).values()],
       usage: usageCalc, platform: platformCalc, revenue: revenueCalc,
       contractAsset: { positionBeforeCents: position, positionAfterCents: positionAfter, required1160, booked1160, reclassCents: reclass },
       roll,
@@ -408,8 +418,8 @@ export function runCore(pkg: PackageInput): ReviewCore {
 
   // --- unverified workspaces: isolate, never assign; quantify conditional exposure per possible owner
   const unverified: UnverifiedWorkspace[] = mapping.filter((m) => !m.salesforce_account_id).map((m) => {
-    const recs = monthUsage.filter((r) => r.product_account_id === m.product_account_id);
-    const prevRecs = usage.filter((r) => r.product_account_id === m.product_account_id && inMonth(r, prev));
+    const recs = monthUsage.filter((r) => r.product_account_id === m.product_account_id && inWindow(m, r.service_date));
+    const prevRecs = usage.filter((r) => r.product_account_id === m.product_account_id && inMonth(r, prev) && inWindow(m, r.service_date));
     const units = recs.reduce((s, r) => s + Number(r.units), 0);
     const scenarios = customers.map((c) => {
       const newBillable = Math.max(0, c.usage.units + units - c.usage.allowance.value);

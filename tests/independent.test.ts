@@ -5,6 +5,7 @@ import { beforeAll, describe, expect, test } from 'vitest';
 import fs from 'node:fs';
 import { loadDir } from '../src/node/loadDir';
 import { compareToIndependent, runReview, type ReviewResult } from '../src/engine';
+import { rule } from '../src/engine/findings';
 
 let r: ReviewResult;
 beforeAll(async () => { r = runReview(await loadDir('public/sample-package')); });
@@ -44,7 +45,7 @@ describe('October 2026 package', () => {
   });
 
   test('unverified usage is isolated, never assigned, and kept out of totals', () => {
-    const f = r.findings.find((x) => x.classification === 'needs_info')!;
+    const f = r.findings.find((x) => x.rule === rule.UNVERIFIED)!;
     expect(f.customer).toBeNull();
     expect(f.billingImpactCents).toBe(0);
     expect(f.billingDocIds).toEqual([]);

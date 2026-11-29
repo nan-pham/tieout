@@ -1,46 +1,112 @@
-import { Check } from 'lucide-react';
+import { Fragment, useState, type ReactNode } from 'react';
+import { Check, ChevronRight, RotateCcw } from 'lucide-react';
 import type { Ctx } from '../../App';
 import { fmtDate, fmtInt, fmtRate, fmtUSD } from '../../engine/util';
-import { reviewerName } from '../decisions';
-import { Btn, Card, PageHead, Pill, Source } from '../kit';
+import { reviewerName, type Decision } from '../decisions';
+import { Avatar, Btn, DocLink, Money, PageHead, PdfLink, Pill, SortHeader, cx, fmtRef, type SortState, SignOff } from '../kit';
+import type { SourceRef } from '../../engine/types';
+
+type CK = 'name' | 'freq' | 'start' | 'end' | 'fee' | 'allow' | 'rate' | 'amend' | 'reviewed';
 
 export default function Contracts({ ctx }: { ctx: Ctx }) {
   const { r, decisions, setDecision } = ctx;
-  const docs = [...r.customers.map((c) => ({ c, id: c.order.documentId.value })), ...r.customers.flatMap((c) => c.amendments.map((a) => ({ c, id: a.doc.documentId.value })))];
-  const confirmed = docs.filter((d) => decisions[`term:${d.id}`]?.status === 'confirmed').length;
+  const [q, setQ] = useState('');
+  const [open, setOpen] = useState<string | null>(null);
+  const [sort, setSort] = useState<SortState<CK>>({ key: 'amend', dir: 'desc' });
+  const docIds = [...r.customers.map((c) => c.order.documentId.value), ...r.customers.flatMap((c) => c.amendments.map((a) => a.doc.documentId.value))];
+  const confirmed = docIds.filter((d) => decisions[`term:${d}`]).length;
+  const confirm = (id: string) => setDecision(`term:${id}`, { status: 'confirmed', by: reviewerName(), at: new Date().toISOString() });
+  const undo = (id: string) => setDecision(`term:${id}`, null);
+  const cell = (id: string) => <SignOff d={decisions[`term:${id}`]} onDo={() => confirm(id)} onUndo={() => undo(id)} />;
+  const list = r.customers.filter((c) => c.name.toLowerCase().includes(q.toLowerCase())).sort((a, b) => {
+    const v = (c: typeof a): number | string => sort.key === 'name' ? c.name : sort.key === 'freq' ? c.order.billingFrequency.value : sort.key === 'start' ? c.order.serviceStart.value : sort.key === 'end' ? c.order.serviceEndInclusive.value : sort.key === 'fee' ? c.order.annualPlatformCents : sort.key === 'allow' ? c.order.includedRuns.value : sort.key === 'rate' ? c.order.overageRateMicros.value : sort.key === 'amend' ? c.amendments.length : decisions[`term:${c.order.documentId.value}`] ? 1 : 0;
+    const x = v(a), y = v(b);
+    const cmp = typeof x === 'string' ? x.localeCompare(y as string) : (x as number) - (y as number);
+    return (sort.dir === 'asc' ? cmp : -cmp) || a.name.localeCompare(b.name);
+  });
   return (
-    <div>
-      <PageHead title="Contract terms" sub="Terms are read from the executed PDFs by fixed rules (no AI at run time) and cross-checked to the register and Salesforce. Each value shows the exact line it came from; a reviewer confirms each document once." right={<Pill t={confirmed === docs.length ? 'green' : 'amber'}>{confirmed}/{docs.length} documents confirmed</Pill>} />
-      <div className="space-y-3">
-        {r.customers.map((c) => {
-          const o = c.order;
-          const k = `term:${o.documentId.value}`;
-          return (
-            <Card key={c.nsId} pad={false}>
-              <div className="grid grid-cols-[230px_1fr_150px] gap-4 px-5 py-3 items-start">
-                <div><div className="font-medium">{c.name}</div><div className="num text-[11.5px] text-ink-3">{o.documentId.value} · {o.contractId.value}</div></div>
-                <div className="text-[13px]">
-                  <div>{fmtDate(o.serviceStart.value)} – {fmtDate(o.serviceEndInclusive.value)} · Platform {fmtUSD(o.platformFeeCents.value)}/{o.platformFeeUnit} ({o.billingFrequency.value}, invoiced from {fmtDate(o.firstPlatformInvoice.value)}) · {fmtInt(o.includedRuns.value)} runs/month · {fmtRate(o.overageRateMicros.value)}/excess run</div>
-                  <details className="mt-1"><summary className="text-accent cursor-pointer text-[12.5px]">Source lines</summary>
-                    <Source s={o.serviceStart.source} label="Term" /><Source s={o.platformFeeCents.source} label="Platform fee" /><Source s={o.firstPlatformInvoice.source} label="Invoicing" /><Source s={o.overageRateMicros.source} label="Rate" /><Source s={o.includedRuns.source} label="Allowance" /><Source s={o.serviceEndExclusive.source} label="End boundary" />
-                  </details>
-                  {c.amendments.map((a) => {
-                    const ka = `term:${a.doc.documentId.value}`;
-                    return (
-                      <div key={ka} className="mt-2 border-l-2 border-accent-line pl-3">
-                        <div className="flex items-center gap-2"><span className="font-medium">{a.doc.documentId.value}</span><span className="text-ink-3">effective {fmtDate(a.doc.effectiveFrom.value)}</span>{a.loadedToBilling ? <Pill t="green">loaded</Pill> : <Pill t="red">not loaded to billing</Pill>}
-                          {decisions[ka] ? <Pill t="green"><Check size={12} /> confirmed</Pill> : <Btn kind="ghost" className="!py-0.5" onClick={() => setDecision(ka, { status: 'confirmed', by: reviewerName(), at: new Date().toISOString() })}>Confirm</Btn>}</div>
-                        {a.doc.changes.map((ch) => <div key={ch.term} className="text-[12.5px] text-ink-2">{ch.term}: {ch.previous} → <span className="text-ink font-medium">{ch.amended}</span></div>)}
+    <div className="max-w-[1120px]">
+      <PageHead title="Contract Terms" sub="From the signed PDFs, checked against the register" right={
+        <div className="flex items-center gap-3"><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a customer" className="rounded-full px-4 py-1.5 text-[13px] bg-surface shadow-sh1 w-56 outline-none focus:ring-2 focus:ring-accent-line" /><span className="text-[13px] text-ink-2 whitespace-nowrap">{confirmed} of {docIds.length} reviewed</span>{confirmed < docIds.length ? <Btn className="whitespace-nowrap" onClick={() => docIds.filter((d) => !decisions[`term:${d}`]).forEach(confirm)}><Check size={15} /> Mark All Reviewed</Btn> : <Btn kind="ghost" className="whitespace-nowrap" onClick={() => docIds.forEach(undo)}><RotateCcw size={14} /> Undo All</Btn>}</div>} />
+      
+      <section className="bg-surface rounded-card shadow-sh1 overflow-hidden">
+        <table className="tbl compact text-[13px]">
+          <thead><tr className="group"><th style={{ width: 28 }}></th>
+            <th><SortHeader k="name" first="asc" sort={sort} setSort={setSort}>Customer</SortHeader></th>
+            <th><SortHeader k="freq" first="asc" sort={sort} setSort={setSort}>Frequency</SortHeader></th>
+            <th><SortHeader k="start" first="asc" sort={sort} setSort={setSort}>Start</SortHeader></th>
+            <th><SortHeader k="end" first="asc" sort={sort} setSort={setSort}>End</SortHeader></th>
+            <th className="r"><SortHeader k="fee" right sort={sort} setSort={setSort}>Platform Fee</SortHeader></th>
+            <th className="r"><SortHeader k="allow" right sort={sort} setSort={setSort}>Included runs</SortHeader></th>
+            <th className="r"><SortHeader k="rate" right sort={sort} setSort={setSort}>Overage</SortHeader></th>
+            <th><SortHeader k="amend" sort={sort} setSort={setSort}>Amendments</SortHeader></th>
+            <th className="r"><SortHeader k="reviewed" first="asc" right sort={sort} setSort={setSort}>Reviewed</SortHeader></th></tr></thead>
+          <tbody>
+            {list.map((c) => {
+              const o = c.order, isOpen = open === c.nsId;
+              return (
+                <Fragment key={c.nsId}>
+                  <tr className="click group/row" onClick={() => setOpen(isOpen ? null : c.nsId)}>
+                    <td><ChevronRight size={15} className={cx('text-ink-3 transition-transform', isOpen && 'rotate-90')} /></td>
+                    <td><div className="font-medium whitespace-nowrap">{c.name.replace(/, Inc\.$/, '')}</div><div className="text-[12px]"><DocLink file={o.file} id={o.documentId.value} /></div></td>
+                    <td className="text-ink-2">{o.billingFrequency.value === 'annual' ? 'Annual' : 'Monthly'}</td>
+                    <td className="text-ink-2 whitespace-nowrap">{fmtDate(o.serviceStart.value)}</td>
+                    <td className="text-ink-2 whitespace-nowrap">{fmtDate(o.serviceEndInclusive.value)}</td>
+                    <td className="r num whitespace-nowrap"><Money c={o.platformFeeCents.value} whole />/{o.platformFeeUnit === 'year' ? 'yr' : 'mo'}</td>
+                    <td className="r num">{fmtInt(o.includedRuns.value)}</td>
+                    <td className="r num">{fmtRate(o.overageRateMicros.value)}</td>
+                    <td>{c.amendments.length === 0 ? <span className="text-ink-3">—</span> : c.amendments.map((a) => <div key={a.doc.documentId.value} className="flex flex-col items-start gap-1"><DocLink file={a.doc.file} id={a.doc.documentId.value} className="text-[12px]" />{!a.loadedToBilling && <Pill t="red">Not in billing</Pill>}</div>)}</td>
+                    <td className="r" onClick={(e) => e.stopPropagation()}>{cell(o.documentId.value)}</td>
+                  </tr>
+                  {isOpen && (
+                    <tr><td></td><td colSpan={9} className="!pt-1 !pb-4">
+                      <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-x-10">
+                        <div>
+                          <div className="flex items-center gap-2 h-[26px] mb-1"><span className="text-[14px] font-semibold text-ink">Order Form</span><DocLink file={o.file} id={o.documentId.value} className="text-[13px]" /></div>
+                          <TermRow label="Service term" value={`${fmtDate(o.serviceStart.value)} – ${fmtDate(o.serviceEndInclusive.value)}`} s={o.serviceStart.source} />
+                          <TermRow label="Platform fee" value={<><Money c={o.platformFeeCents.value} whole plainCents /> / {o.platformFeeUnit} · {o.billingFrequency.value} in advance</>} s={o.platformFeeCents.source} />
+                          <TermRow label="First invoice" value={fmtDate(o.firstPlatformInvoice.value)} s={o.firstPlatformInvoice.source} />
+                          <TermRow label="Included runs" value={`${fmtInt(o.includedRuns.value)} / month`} s={o.includedRuns.source} />
+                          <TermRow label="Overage rate" value={`${fmtRate(o.overageRateMicros.value)} / run, billed in arrears`} s={o.overageRateMicros.source} />
+                        </div>
+                        <div>
+                          {c.amendments.length === 0 && <><div className="flex items-center gap-2 h-[26px] mb-1"><span className="text-[14px] font-semibold text-ink">Amendment</span></div><div className="py-1.5 text-[13px] text-ink-3">None</div></>}
+                          {c.amendments.map((a) => {
+                            const changed = a.doc.changes.filter((ch) => !/unchanged/i.test(ch.amended));
+                            const same = a.doc.changes.filter((ch) => /unchanged/i.test(ch.amended));
+                            const tidy = (v: string) => v.replace(/\.00\b/g, '').replace(/ \/ calendar month/g, ' / month');
+                            return (
+                              <div key={a.doc.documentId.value} className="mb-3">
+                                <div className="flex items-center gap-2 h-[26px] mb-1"><span className="text-[14px] font-semibold text-ink">Amendment</span><DocLink file={a.doc.file} id={a.doc.documentId.value} className="text-[13px]" /><span className="text-[13px] text-ink-3">effective {fmtDate(a.doc.effectiveFrom.value)}</span>
+                                  <span className="ml-auto">{cell(a.doc.documentId.value)}</span></div>
+                                {changed.map((ch) => <TermRow key={ch.term} label={ch.term.replace(/^Included workflow runs$/i, 'Included runs')} value={<><span className="text-ink-3 line-through decoration-ink-3">{tidy(ch.previous)}</span> → <span className="font-medium">{tidy(ch.amended)}</span></>} s={ch.source} />)}
+                                {same.length > 0 && <div className="text-[12px] text-ink-3 pt-1">Unchanged: {same.map((ch) => ch.term.toLowerCase()).join(', ')}</div>}
+                                {!a.loadedToBilling && <div className="text-[12px] text-red pt-1">Not loaded into billing yet.</div>}
+                              </div>
+                            );
+                          })}
+                        </div>
                       </div>
-                    );
-                  })}
-                </div>
-                <div className="text-right">{decisions[k] ? <div><Pill t="green"><Check size={12} /> confirmed</Pill><div className="text-[11px] text-ink-3 mt-1">{decisions[k].by}</div></div> : <Btn onClick={() => setDecision(k, { status: 'confirmed', by: reviewerName(), at: new Date().toISOString() })}><Check size={14} /> Confirm</Btn>}</div>
-              </div>
-            </Card>
-          );
-        })}
-      </div>
+                    </td></tr>
+                  )}
+                </Fragment>
+              );
+            })}
+          </tbody>
+        </table>
+      </section>
     </div>
   );
 }
+
+/** One contract term: label, value, and a quiet line reference that opens the PDF (hover shows the source text). */
+function TermRow({ label, value, s }: { label: string; value: ReactNode; s: SourceRef }) {
+  return (
+    <div className="grid grid-cols-[120px_minmax(0,1fr)_auto] gap-3 items-baseline py-1.5 border-b border-line last:border-0 text-[13px]">
+      <div className="text-ink-2">{label}</div>
+      <div className="min-w-0">{value}</div>
+      <PdfLink file={s.file} refId={s.ref} plain title={s.text ? `“${s.text}”` : 'Open the signed PDF'} className="text-[12px] text-ink-3 whitespace-nowrap">{fmtRef(s.ref)}</PdfLink>
+    </div>
+  );
+}
+

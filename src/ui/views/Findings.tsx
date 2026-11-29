@@ -1,104 +1,217 @@
-import { useState } from 'react';
-import { Check, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { ArrowRight, BadgeCheck, BookOpen, Check, ClipboardList, FileText, Receipt, RotateCcw, ShieldQuestion, X } from 'lucide-react';
 import type { Ctx } from '../../App';
 import type { Finding } from '../../engine/findings';
+import type { Team } from '../../engine/types';
 import { fmtUSD } from '../../engine/util';
 import { reviewerName } from '../decisions';
-import { Btn, Card, Link, Money, PageHead, Pill, Source, classLabel, classTone, cx, kindTone } from '../kit';
+import { Avatar, Btn, Card, Collapse, Link, Money, PageHead, Pill, Source, cx, CollapseGroup, FilterChip, SignOff, useToast } from '../kit';
 import { JETable } from './Close';
 
-export default function Findings({ ctx, id }: { ctx: Ctx; id?: string }) {
-  const { r } = ctx;
-  const [cls, setCls] = useState<'all' | Finding['classification']>('all');
-  const sel = r.findings.find((f) => f.id === id) ?? r.findings[0];
-  const list = r.findings.filter((f) => cls === 'all' || f.classification === cls);
+type Tab = 'action' | 'approved' | 'explained';
+type Sub = 'all' | 'under' | 'over' | 'info';
+/** Team icons stay neutral gray: color is reserved for status and money direction. */
+const TEAM_ICON: Record<string, typeof Receipt> = { Billing: Receipt, 'Revenue Accounting': BookOpen, 'Product Operations': ShieldQuestion, Controller: BadgeCheck };
+const TEAMS: Team[] = ['Billing', 'Revenue Accounting', 'Product Operations', 'Controller'];
+export const needsApproval = (f: Finding) => f.billingDocIds.length > 0 || f.jeIds.length > 0;
+const short = (n?: string) => (n ?? 'Unverified workspace').replace(/, Inc\.$/, '');
+
+function fromLegacy(filter?: string): { tab: Tab; sub: Sub } {
+  switch (filter) {
+    case 'under': return { tab: 'action', sub: 'under' };
+    case 'over': return { tab: 'action', sub: 'over' };
+    case 'needs_info': return { tab: 'action', sub: 'info' };
+    case 'valid': return { tab: 'explained', sub: 'all' };
+    case 'approved': return { tab: 'approved', sub: 'all' };
+    default: return { tab: 'action', sub: 'all' };
+  }
+}
+
+export default function Findings({ ctx, id, filter }: { ctx: Ctx; id?: string; filter?: string }) {
+  const { r, decisions } = ctx;
+  const init = fromLegacy(filter);
+  const [tab, setTab] = useState<Tab>(init.tab);
+  const [sub, setSub] = useState<Sub>(init.sub);
+  const [team, setTeam] = useState<Team | ''>('');
+  useEffect(() => { const x = fromLegacy(filter); setTab(x.tab); setSub(x.sub); }, [filter]);
+  const isApproved = (f: Finding) => decisions[f.id]?.status === 'approved';
+  const inTab = (f: Finding, t: Tab) => t === 'explained' ? f.classification === 'valid' : t === 'approved' ? f.classification !== 'valid' && isApproved(f) : f.classification !== 'valid' && !isApproved(f);
+  const inSub = (f: Finding) => sub === 'all' ? true : sub === 'under' ? f.billingImpactCents > 0 : sub === 'over' ? f.billingImpactCents < 0 : f.classification === 'needs_info';
+  const list = r.findings.filter((f) => inTab(f, tab) && inSub(f) && (!team || f.actions.some((a) => a.team === team)))
+    .sort((a, b) => Number(!!a.conditional) - Number(!!b.conditional) || Math.abs(b.billingImpactCents) + Math.abs(b.revenueImpactCents) - Math.abs(a.billingImpactCents) - Math.abs(a.revenueImpactCents));
+  const sel = r.findings.find((f) => f.id === id) ?? list[0];
+  const toBill = list.reduce((s, f) => s + (f.classification === 'error' && f.billingImpactCents > 0 ? f.billingImpactCents : 0), 0);
+  const toCredit = list.reduce((s, f) => s + (f.classification === 'error' && f.billingImpactCents < 0 ? -f.billingImpactCents : 0), 0);
+  const reportQs = new URLSearchParams({ ...(team ? { team } : {}), ...(sub === 'under' || sub === 'over' ? { filter: sub } : tab === 'explained' ? { filter: 'valid' } : {}) }).toString();
+
   return (
-    <div>
-      <PageHead title="Findings" sub="Errors, valid explanations and open questions — each with the customer, affected period, supportable amount, evidence and the next step for the right team. Confirmed amounts and conditional exposure are never combined." />
-      <div className="flex gap-2 mb-3">
-        {(['all', 'error', 'needs_info', 'valid'] as const).map((k) => (
-          <button key={k} onClick={() => setCls(k)} className={cx('px-3 py-1 rounded-ctl border text-[13px]', cls === k ? 'bg-accent text-white border-accent' : 'bg-surface border-line-2 text-ink-2')}>
-            {k === 'all' ? `All (${r.findings.length})` : `${classLabel[k]} (${r.findings.filter((f) => f.classification === k).length})`}
+    <div className="max-w-[1120px]">
+      <PageHead title="Findings" sub="Approve or reject each correction"
+        right={<Btn onClick={() => { window.location.hash = `/report${reportQs ? `?${reportQs}` : ''}`; }}><FileText size={15} /> Findings Report</Btn>} />
+      <div className="flex items-center gap-1 border-b border-line mb-4">
+        {([['action', 'Needs Action'], ['approved', 'Approved'], ['explained', 'Explained']] as [Tab, string][]).map(([k, l]) => (
+          <button key={k} onClick={() => { setTab(k); setSub('all'); window.location.hash = '/findings'; }} className={cx('px-3 py-2.5 text-[14px] -mb-px border-b-2 flex items-center gap-2', tab === k ? 'border-accent text-ink font-medium' : 'border-transparent text-ink-2 hover:text-ink')}>
+            {l}<span className={cx('text-[12px] rounded-full px-1.5', tab === k ? 'bg-accent-wash text-accent-ink' : 'bg-surface-3 text-ink-3')}>{r.findings.filter((f) => inTab(f, k)).length}</span>
           </button>
         ))}
+        <div className="ml-auto flex items-center gap-2 pb-1.5">
+          {tab === 'action' && (
+            <FilterChip label="Type" value={sub} empty={'all' as Sub} onChange={setSub} options={[{ value: 'all' as Sub, label: 'All types' }, { value: 'under' as Sub, label: 'Underbilled' }, { value: 'over' as Sub, label: 'Overbilled' }, { value: 'info' as Sub, label: 'Needs information' }]} />
+          )}
+          <FilterChip label="Team" value={team as string} empty="" onChange={(v) => setTeam(v as Team | '')} options={[{ value: '', label: 'All teams' }, ...TEAMS.map((t) => ({ value: t as string, label: t }))]} />
+        </div>
       </div>
-      <div className="grid grid-cols-[360px_1fr] gap-5 items-start">
-        <Card pad={false} className="sticky top-4">
-          {list.map((f) => (
-            <a key={f.id} href={`#/findings/${f.id}`} className={cx('block px-4 py-3 border-b border-line last:border-0', f.id === sel?.id ? 'bg-accent-wash' : 'hover:bg-surface-2')}>
-              <div className="flex items-center gap-2"><span className="num text-[11.5px] text-ink-3">{f.id}</span><Pill t={classTone[f.classification]}>{classLabel[f.classification]}</Pill>{ctx.decisions[f.id] && <Pill t={ctx.decisions[f.id].status === 'approved' ? 'green' : 'red'}>{ctx.decisions[f.id].status}</Pill>}</div>
-              <div className="font-medium mt-1">{f.customer?.name ?? 'Unverified workspace'}</div>
-              <div className="text-[12.5px] text-ink-2 line-clamp-2">{f.title}</div>
-              {f.classification !== 'valid' && <div className="text-[12px] mt-1">{f.conditional ? <span className="text-blue">Conditional {fmtUSD(f.conditional.minCents)}–{fmtUSD(f.conditional.maxCents)}</span> : <>Billing <Money c={f.billingImpactCents} sign /> · Revenue <Money c={f.revenueImpactCents} sign dim0 /></>}</div>}
-            </a>
-          ))}
-        </Card>
-        {sel && <FindingDetail ctx={ctx} f={sel} />}
+
+      <div className="grid grid-cols-[340px_1fr] gap-5 items-start">
+        <div>
+          <div className="text-[13px] text-ink-3 mb-2 px-1">
+            <div>{list.length > 1 && <span className="float-right">Largest first</span>}{list.length} item{list.length === 1 ? '' : 's'}</div>
+            {(toBill || toCredit) ? <div className="mt-0.5">{toBill ? <>To bill <span className="text-teal font-medium">{fmtUSD(toBill)}</span></> : null}{toBill && toCredit ? ' · ' : null}{toCredit ? <>to credit <span className="text-amber font-medium">{fmtUSD(toCredit)}</span></> : null}</div> : null}
+          </div>
+          <Card pad={false} className="sticky top-4 overflow-hidden">
+            {list.length === 0 && (
+              <div className="px-5 py-10 text-center">
+                <Check size={22} className="mx-auto text-green" />
+                <div className="font-medium mt-2">{tab === 'action' ? 'All caught up' : 'Nothing here yet'}</div>
+                <div className="text-[13px] text-ink-2 mt-1">{tab === 'action' ? 'Every correction is approved. Export the workpaper and entries.' : tab === 'approved' ? 'Approved corrections will appear here.' : ''}</div>
+              </div>
+            )}
+            {list.map((f) => (
+              <a key={f.id} href={`#/findings/${f.id}${filter ? `?filter=${filter}` : ''}`} className={cx('flex items-center gap-3 px-4 py-3 border-b border-line last:border-0', f.id === sel?.id ? 'bg-accent-wash' : 'hover:bg-surface-2')}>
+                {f.customer ? <Avatar name={f.customer.name} /> : <span className="w-[30px] h-[30px] rounded-full bg-blue-wash text-blue grid place-items-center"><ShieldQuestion size={15} /></span>}
+                <div className="min-w-0 flex-1">
+                  <div className="font-medium truncate">{short(f.customer?.name)}</div>
+                  <div className="text-[13px] text-ink-2 truncate">{f.label}</div>
+                </div>
+                <div className="text-right text-[13px] shrink-0">
+                  {f.classification === 'valid' ? <span className="text-ink-3">—</span> : f.conditional || f.classification === 'needs_info' ? <span className="text-blue">Pending</span> : <Money c={f.billingImpactCents} sign className={cx('font-medium', f.billingImpactCents > 0 ? 'text-teal' : 'text-amber')} />}
+                  {isApproved(f) && <div><Pill t="green">Approved</Pill></div>}
+                </div>
+              </a>
+            ))}
+          </Card>
+        </div>
+        {sel ? <FindingDetail ctx={ctx} f={sel} next={(() => { const i = list.findIndex((x) => x.id === sel.id); return i < 0 ? undefined : (list[i + 1] ?? list[i - 1])?.id; })()} /> : <div />}
       </div>
     </div>
   );
 }
 
-function FindingDetail({ ctx, f }: { ctx: Ctx; f: Finding }) {
+function FindingDetail({ ctx, f, next }: { ctx: Ctx; f: Finding; next?: string }) {
+  const toast = useToast();
   const { r, decisions, setDecision } = ctx;
   const [note, setNote] = useState('');
   const d = decisions[f.id];
   const docs = r.billingDocs.filter((x) => f.billingDocIds.includes(x.id));
   const jes = r.journalEntries.filter((x) => f.jeIds.includes(x.id));
   const fus = r.followUps.filter((x) => f.followUpIds.includes(x.id));
-  const needsApproval = docs.length > 0 || jes.length > 0;
+  const M = r.month.label;
+  const clearTasks = () => f.actions.forEach((_, i) => setDecision(`task:${f.id}:${i}`, null));
+  const go = (id?: string) => { if (id) window.location.hash = `/findings/${id}`; };
+  const approve = () => {
+    setDecision(f.id, { status: 'approved', by: reviewerName(), at: new Date().toISOString(), note });
+    toast({ text: <>Approved <span className="font-medium">{short(f.customer?.name)}</span></>, undo: () => { setDecision(f.id, null); clearTasks(); go(f.id); } });
+    go(next);
+  };
+  const reject = () => {
+    setDecision(f.id, { status: 'rejected', by: reviewerName(), at: new Date().toISOString(), note }); clearTasks();
+    toast({ text: <>Rejected <span className="font-medium">{short(f.customer?.name)}</span></>, undo: () => setDecision(f.id, null) });
+  };
+
   return (
     <div className="space-y-4">
       <Card>
-        <div className="flex items-center gap-2 flex-wrap"><span className="num text-ink-3">{f.id}</span><Pill t={classTone[f.classification]}>{classLabel[f.classification]}</Pill><Pill t={kindTone[f.kind]}>{f.kind}</Pill><Pill>{f.priority} priority</Pill><Pill>Service: {f.servicePeriod}</Pill></div>
-        <h2 className="text-[19px] font-semibold mt-2">{f.title}</h2>
-        <div className="text-ink-2 mt-0.5">{f.customer ? <Link to={`/customer/${f.customer.nsId}`}>{f.customer.name}</Link> : 'No verified customer'} · {f.rule}</div>
-        <p className="mt-3">{f.summary}</p>
-        <p className="mt-2 text-ink-2"><span className="font-semibold text-ink">Root cause: </span>{f.rootCause}</p>
-        <div className="grid grid-cols-3 gap-3 mt-4">
-          <div className="border border-line rounded-card p-3"><div className="text-[11px] uppercase font-semibold text-ink-3">Billing (confirmed)</div><div className="text-[18px] font-semibold mt-1"><Money c={f.billingImpactCents} sign dim0 /></div><div className="text-[12px] text-ink-3">{f.billingImpactCents > 0 ? 'underbilled' : f.billingImpactCents < 0 ? 'overbilled' : 'no billing change'}</div></div>
-          <div className="border border-line rounded-card p-3"><div className="text-[11px] uppercase font-semibold text-ink-3">{r.month.label} revenue</div><div className="text-[18px] font-semibold mt-1"><Money c={f.revenueImpactCents} sign dim0 /></div><div className="text-[12px] text-ink-3">{f.revenueImpactCents ? 'adjust October' : 'no October revenue change'}</div></div>
-          <div className={cx('border rounded-card p-3', f.conditional ? 'border-blue-line bg-blue-wash' : 'border-line')}><div className="text-[11px] uppercase font-semibold text-ink-3">Conditional exposure</div><div className="text-[18px] font-semibold mt-1 num">{f.conditional ? `${fmtUSD(f.conditional.minCents)} – ${fmtUSD(f.conditional.maxCents)}` : '—'}</div><div className="text-[12px] text-ink-3">{f.conditional ? 'not in totals' : 'none'}</div></div>
+        <div className="flex items-start gap-4">
+          {f.customer ? <Avatar name={f.customer.name} size={44} /> : <span className="w-11 h-11 rounded-full bg-blue-wash text-blue grid place-items-center"><ShieldQuestion size={20} /></span>}
+          <div className="flex-1 min-w-0">
+            <div className="text-[13px] text-ink-2">{f.customer ? <Link to={`/billing/${f.customer.nsId}`}>{f.customer.name}</Link> : 'No verified customer'} · {f.servicePeriod.replace(r.month.glPeriod, M)}</div>
+            <h2 className="text-[22px] font-semibold tracking-tight leading-tight mt-0.5">{f.label}</h2>
+          </div>
+          <div className="text-right shrink-0">
+            {f.classification === 'valid' ? <Pill t="green">No action</Pill> : f.classification === 'needs_info' && !f.conditional ? <Pill t="blue">Needs information</Pill> : f.conditional ? <><div className="text-[12px] text-ink-3">If billable</div><div className="text-[18px] font-semibold text-blue num">Up to {fmtUSD(f.conditional.maxCents)}</div></> : <><div className={cx('text-[12px]', f.billingImpactCents > 0 ? 'text-teal' : f.billingImpactCents < 0 ? 'text-amber' : 'text-ink-3')}>{f.billingImpactCents > 0 ? 'To bill' : f.billingImpactCents < 0 ? 'To credit' : 'Billing'}</div><div className="text-[24px] font-semibold"><Money c={Math.abs(f.billingImpactCents)} dim0 /></div></>}
+          </div>
         </div>
-        {f.conditional && <p className="text-[12.5px] text-blue mt-2">{f.conditional.note}</p>}
-        <div className="mt-4 bg-surface-2 border border-line rounded-card p-3 text-[13px]"><span className="font-semibold">What this does to {r.month.label}'s books: </span>{f.booksNote}</div>
-      </Card>
 
-      <div className="grid grid-cols-2 gap-4">
-        <Card title="Calculation" sub="Recomputed from source; rounding once, half up">
-          <table className="tbl text-[13px]"><tbody>{f.calc.map((x, i) => <tr key={i} className={x.strong ? 'font-semibold' : ''}><td className={x.strong ? '' : 'text-ink-2'}>{x.label}</td><td className="r num whitespace-nowrap">{x.value}</td></tr>)}</tbody></table>
-        </Card>
-        <Card title="Evidence" sub="Trace each input to its file and row">
-          {f.evidence.map((e, i) => <Source key={i} s={e.source} label={e.label} />)}
-        </Card>
-      </div>
+        {f.facts.length > 0 && (
+          <dl className="grid grid-cols-2 gap-x-6 gap-y-3 mt-5">
+            {f.facts.map((x) => <div key={x.label}><dt className="text-[13px] text-ink-3">{x.label}</dt><dd className={cx('text-[14px] font-medium mt-0.5', x.bad && 'text-red')}>{x.value}</dd></div>)}
+          </dl>
+        )}
 
-      <Card title="Recommended actions">
-        <table className="tbl text-[13px]"><thead><tr><th style={{ width: 170 }}>Team</th><th>Action</th></tr></thead>
-          <tbody>{f.actions.map((a, i) => <tr key={i}><td><Pill t={a.team === 'Billing' ? 'amber' : a.team === 'Revenue Accounting' ? 'purple' : a.team === 'Product Operations' ? 'blue' : 'gray'}>{a.team}</Pill></td><td>{a.action}</td></tr>)}</tbody></table>
-        {docs.length > 0 && (
-          <div className="mt-4">
-            <div className="text-[12px] font-semibold uppercase tracking-wide text-ink-3 mb-1">Proposed billing document</div>
-            {docs.map((x) => <div key={x.id} className="border border-line rounded-card p-3 text-[13px] mb-2"><div className="flex justify-between"><span className="font-semibold">{x.id} · {x.type}</span><Money c={x.amountCents} className="font-semibold" /></div><div className="text-ink-2">{x.description} · against {x.against} · {x.servicePeriod} service · {x.issue}</div><div className="text-ink-3 text-[12px] mt-1">When posted: {x.postingNote}</div></div>)}
+        {f.flow.length > 0 && (
+          <div className="mt-5 flex items-stretch gap-2">
+            {f.flow.map((x, i) => (
+              <div key={x.label} className="flex items-center gap-2 flex-1 min-w-0">
+                <div className={cx('flex-1 rounded-ctl px-3 py-2.5', x.bad ? 'bg-amber-wash' : 'bg-surface-2')}>
+                  <div className="text-[12px] text-ink-3">{x.label}</div>
+                  <Money c={x.cents} className={cx('text-[16px] font-semibold block', x.bad && 'text-amber')} />
+                </div>
+                {i < f.flow.length - 1 && <ArrowRight size={14} className="text-ink-3 shrink-0" />}
+              </div>
+            ))}
           </div>
         )}
-        {jes.length > 0 && <div className="mt-4"><div className="text-[12px] font-semibold uppercase tracking-wide text-ink-3 mb-1">Proposed {r.month.glPeriod} journal entries</div>{jes.map((j) => <JETable key={j.id} j={j} />)}</div>}
-        {fus.length > 0 && <div className="mt-4"><div className="text-[12px] font-semibold uppercase tracking-wide text-ink-3 mb-1">Follow-ups (later service)</div><ul className="text-[13px] list-disc ml-5">{fus.map((x) => <li key={x.id}><span className="font-medium">{x.title}</span> — <span className="text-ink-2">{x.detail}</span>{x.amountCents ? <> (<Money c={x.amountCents} />)</> : null}</li>)}</ul></div>}
+
+        {(docs.length > 0 || jes.length > 0) && (
+          <div className="mt-4 flex flex-wrap gap-2">
+            {docs.map((x) => <span key={x.id} className="inline-flex items-center gap-1.5 rounded-full bg-surface-3 px-3 py-1 text-[13px]"><FileText size={13} className="text-ink-3" />{x.type} <span className="font-semibold num">{fmtUSD(x.amountCents)}</span> <span className="text-ink-3">· {r.month.nextLabel}</span></span>)}
+            {jes.map((j) => <span key={j.id} title={`Dr ${j.lines.filter((l) => l.debitCents).map((l) => `${l.account} ${l.accountName}`).join(', ')} / Cr ${j.lines.filter((l) => l.creditCents).map((l) => `${l.account} ${l.accountName}`).join(', ')}`} className="inline-flex items-center gap-1.5 rounded-full bg-accent-wash text-accent-ink px-3 py-1 text-[13px] cursor-help">{j.plain} <span className="font-semibold num">{fmtUSD(j.lines.reduce((s, l) => s + l.debitCents, 0))}</span> <span className="opacity-70">· books</span></span>)}
+          </div>
+        )}
+
+        {f.classification !== 'valid' && (
+          <div className="mt-5 pt-4 border-t border-line">
+            {d ? (
+              <div className="flex items-center gap-3">
+                <Pill t={d.status === 'approved' ? 'green' : 'red'}>{d.status === 'approved' ? 'Approved' : 'Rejected'}</Pill>
+                <span className="text-[13px] text-ink-2 flex-1">{d.by} · {new Date(d.at).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })}{d.note ? ` · “${d.note}”` : ''}</span>
+                <Btn kind="ghost" onClick={() => { setDecision(f.id, null); clearTasks(); }}><RotateCcw size={14} /> Undo</Btn>
+              </div>
+            ) : needsApproval(f) ? (
+              <div className="flex items-center gap-2">
+                <Btn kind="primary" onClick={approve}><Check size={15} /> Approve: {f.action.label}</Btn>
+                <Btn onClick={reject} className="hover:!text-red hover:!border-red/40 hover:!bg-red-wash"><X size={15} /> Reject</Btn>
+                <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Add a note" className="flex-1 bg-surface-2 rounded-ctl px-3 py-2 text-[13px] outline-none focus:ring-2 focus:ring-accent-line" />
+              </div>
+            ) : (
+              <div className="flex items-center gap-3 text-[14px]"><Pill t="blue">Next step</Pill><span className="font-medium">{f.action.label}</span><span className="text-ink-3">· not in totals until resolved</span></div>
+            )}
+          </div>
+        )}
       </Card>
 
-      {needsApproval && (
-        <Card title="Controller decision" sub="Corrections are recommendations until approved. Decisions are saved in this browser and included in the export.">
-          {d ? (
-            <div className="flex items-center gap-3"><Pill t={d.status === 'approved' ? 'green' : 'red'}>{d.status}</Pill><span className="text-[13px] text-ink-2">{d.by} · {new Date(d.at).toLocaleString()}{d.note ? ` · “${d.note}”` : ''}</span><Btn kind="ghost" onClick={() => setDecision(f.id, null)}>Undo</Btn></div>
-          ) : (
-            <div className="flex items-center gap-2">
-              <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Note (optional)" className="flex-1 border border-line-2 rounded-ctl px-3 py-1.5 text-[13px]" />
-              <Btn kind="primary" onClick={() => setDecision(f.id, { status: 'approved', by: reviewerName(), at: new Date().toISOString(), note })}><Check size={15} /> Approve correction</Btn>
-              <Btn onClick={() => setDecision(f.id, { status: 'rejected', by: reviewerName(), at: new Date().toISOString(), note })}><X size={15} /> Reject</Btn>
+      <Card title="Tasks" pad={false} right={needsApproval(f) ? <span className="text-[13px] text-ink-3">{f.actions.filter((_, i) => decisions[`task:${f.id}:${i}`]).length} of {f.actions.length} done</span> : undefined}>
+        <div className="pt-1">
+          {f.actions.map((a, i) => { const I = TEAM_ICON[a.team] ?? ClipboardList; return (
+            <div key={i} className="flex gap-3 px-5 py-3 border-t border-line text-[14px] first:border-t-0">
+              <span className="w-8 h-8 rounded-full bg-surface-3 text-ink-2 grid place-items-center shrink-0" title={a.team}><I size={15} /></span>
+              <div className={cx('min-w-0 flex-1', decisions[`task:${f.id}:${i}`] && 'text-ink-3')}><div className="text-[12px] text-ink-3">{a.team}</div><div>{a.action}</div></div>
+              {needsApproval(f) && <div className="pt-1.5"><SignOff d={decisions[`task:${f.id}:${i}`]} verb="Done" doLabel="Mark done"
+                lockedTip={d?.status === 'approved' ? undefined : 'Approve the correction first'}
+                onDo={() => setDecision(`task:${f.id}:${i}`, { status: 'done', by: reviewerName(), at: new Date().toISOString() })}
+                onUndo={() => setDecision(`task:${f.id}:${i}`, null)} /></div>}
             </div>
-          )}
-        </Card>
-      )}
+          ); })}
+        </div>
+      </Card>
+
+      <CollapseGroup>
+      <Collapse title="Explain" meta="What happened, why, and the effect on the books">
+        <p className="leading-relaxed">{f.summary}</p>
+        <p className="mt-3 text-[14px] text-ink-2 leading-relaxed"><span className="font-medium text-ink">Why it happened. </span>{f.rootCause}</p>
+        <p className="mt-2 text-[14px] text-ink-2 leading-relaxed"><span className="font-medium text-ink">Effect on this period's books. </span>{f.booksNote}</p>
+        {f.conditional && <p className="mt-2 text-[14px] text-blue">{f.conditional.note}</p>}
+        <div className="mt-3 text-[12px] text-ink-3">Finding <span className="mono">{f.id}</span> · {f.rule}</div>
+      </Collapse>
+      <Collapse title="Calculation" meta={`${f.calc.length} steps`}>
+        <table className="tbl text-[13px]"><tbody>{f.calc.map((x, i) => <tr key={i} className={x.strong ? 'font-semibold' : ''}><td className={x.strong ? '' : 'text-ink-2'}>{x.label}</td><td className="r num whitespace-nowrap">{x.value}</td></tr>)}</tbody></table>
+      </Collapse>
+      <Collapse title="Evidence" meta={`${f.evidence.length} source${f.evidence.length === 1 ? '' : 's'}`}>
+        {f.evidence.map((e, i) => <Source key={i} s={e.source} label={e.label} />)}
+      </Collapse>
+      {jes.length > 0 && <Collapse title="Journal Entries" meta={`${jes.length} this period`}>{jes.map((j) => <JETable key={j.id} j={j} />)}</Collapse>}
+      {fus.length > 0 && <Collapse title="Follow-Ups" meta={`${fus.length} for ${r.month.nextLabel}`}><ul className="text-[13px] space-y-1.5">{fus.map((x) => <li key={x.id}><span className="font-medium">{x.title}</span> — <span className="text-ink-2">{x.detail}</span>{x.amountCents ? <> (<Money c={x.amountCents} />)</> : null}</li>)}</ul></Collapse>}
+      </CollapseGroup>
     </div>
   );
 }
