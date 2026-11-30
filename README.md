@@ -4,7 +4,7 @@ Built for Numeric's **Finance Engineer Cup II: Billing Battle** (Round 1). Relay
 
 A reusable month-end workflow that checks **contracts and validated usage against billing and the ledger**, explains every difference with evidence, proposes the October journal entries, and reruns on next month's files.
 
-**Live app:** _add Vercel URL_ · Opens straight onto the October 2026 results computed from the supplied package.
+**Live app:** https://tieout-app.vercel.app/ · Opens straight onto the October 2026 results computed from the supplied package.
 
 ## Run it
 
